@@ -258,10 +258,10 @@ class TestUpdateFstab:
         assert "ABCD-1234" in text
         assert "tmpfs" in text
 
-    # ── subvolid= detection (diff: fstab.py error diagnostics) ──
+    # subvolid= detection (diff: fstab.py error diagnostics)
 
     def test_subvolid_without_subvol_returns_false(self, tmp_path):
-        """Root entry uses subvolid= but no subvol= → update fails."""
+        """Root entry uses subvolid= but no subvol= -> update fails."""
         path = tmp_path / "fstab"
         path.write_text(
             "UUID=x / btrfs rw,noatime,subvolid=256 0 0\n"
@@ -280,7 +280,7 @@ class TestUpdateFstab:
         assert "subvol=" in err
 
     def test_subvolid_with_subvol_works(self, tmp_path):
-        """Both subvolid= and subvol= present → normal replacement succeeds."""
+        """Both subvolid= and subvol= present -> normal replacement succeeds."""
         path = tmp_path / "fstab"
         path.write_text(
             "UUID=x / btrfs rw,subvolid=256,subvol=/root-old 0 0\n"
@@ -290,7 +290,7 @@ class TestUpdateFstab:
         assert "root-new" in text
 
     def test_subvol_mismatch_without_subvolid_generic_error(self, tmp_path, capsys):
-        """Root has subvol= but wrong name, no subvolid= → generic error."""
+        """Root has subvol= but wrong name, no subvolid= -> generic error."""
         path = tmp_path / "fstab"
         path.write_text(
             "UUID=x / btrfs rw,subvol=/root-other 0 0\n"
@@ -355,7 +355,7 @@ class TestSetSubvol:
         assert "subvol=/home-kde" in e.options
 
     def test_no_subvol_option(self):
-        """Entry without subvol= → no change."""
+        """Entry without subvol= -> no change."""
         e = FstabEntry.parse("UUID=x /home btrfs rw,noatime 0 0\n")
         assert not e.set_subvol("home-kde")
 

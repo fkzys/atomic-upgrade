@@ -18,7 +18,7 @@ SCRIPT="${PROJECT_ROOT}/bin/atomic-rebuild-uki"
 # Mock verify-lib
 make_mock verify-lib "echo '${PROJECT_ROOT}/lib/atomic/common.sh'; exit 0"
 
-# ── Setup ──────────────────────────────────────────────────────────────
+# Setup
 
 _FAKE_ESP="${TESTDIR}/fake_esp"
 _FAKE_BTRFS="${TESTDIR}/fake_btrfs"
@@ -95,7 +95,6 @@ _run_rebuild() {
     run_cmd bash "$_TEST_SCRIPT" "$@"
 }
 
-# ── Successful rebuild ───────────────────────────────────────────────
 
 section "Successful rebuild flow"
 
@@ -103,7 +102,7 @@ section "Successful rebuild flow"
 rm -f "${_FAKE_ESP}/EFI/Linux/arch-${GEN_ID}.efi"
 
 _run_rebuild "$GEN_ID"
-assert_eq "rebuild → exit 0" "0" "$_rc"
+assert_eq "rebuild -> exit 0" "0" "$_rc"
 assert_contains "lock acquired" "ACQUIRE_LOCK" "$_out"
 assert_contains "btrfs mounted" "ENSURE_BTRFS" "$_out"
 assert_contains "subvolume checked" "Checking subvolume" "$_out"
@@ -114,7 +113,6 @@ assert_contains "UKI signed" "SIGN_UKI" "$_out"
 assert_contains "unmounting" "Unmounting" "$_out"
 assert_contains "done message" "Done:" "$_out"
 
-# ── Rebuild with existing UKI (overwrite) ────────────────────────────
 
 section "Rebuild with existing UKI"
 
@@ -123,10 +121,9 @@ touch "${_FAKE_ESP}/EFI/Linux/arch-${GEN_ID}.efi"
 
 # The script asks for confirmation; we simulate "y" response
 run_cmd bash -c "echo 'y' | bash '${_TEST_SCRIPT}' '${GEN_ID}'"
-assert_eq "rebuild with overwrite → exit 0" "0" "$_rc"
+assert_eq "rebuild with overwrite -> exit 0" "0" "$_rc"
 assert_contains "already exists" "already exists" "$_out"
 
-# ── Rebuild with existing UKI (abort) ────────────────────────────────
 
 section "Rebuild: user aborts overwrite"
 
@@ -135,7 +132,6 @@ touch "${_FAKE_ESP}/EFI/Linux/arch-${GEN_ID}.efi"
 run_cmd bash -c "echo 'n' | bash '${_TEST_SCRIPT}' '${GEN_ID}'" || true
 assert_contains "aborted message" "Aborted" "$_out"
 
-# ── --list: shows subvolumes ────────────────────────────────────────
 
 section "List orphans"
 
@@ -149,38 +145,35 @@ touch "${_FAKE_ESP}/EFI/Linux/arch-20250614-110000.efi"
 # No UKI for 20250613-100000-old
 
 run_cmd bash "$_TEST_SCRIPT" --list
-assert_eq "list → exit 0" "0" "$_rc"
+assert_eq "list -> exit 0" "0" "$_rc"
 assert_contains "shows subvolumes" "Subvolumes" "$_out"
 assert_contains "UKI exists" "UKI exists" "$_out"
 assert_contains "UKI missing" "UKI missing" "$_out"
 
-# ── Invalid GEN_ID ──────────────────────────────────────────────────
 
 section "Invalid GEN_ID"
 
 _run_rebuild "invalid"
-assert_eq "invalid → rc 1" "1" "$_rc"
+assert_eq "invalid -> rc 1" "1" "$_rc"
 assert_contains "error mentions format" "Invalid GEN_ID" "$_out"
 
 _run_rebuild "20250615"
-assert_eq "partial timestamp → rc 1" "1" "$_rc"
+assert_eq "partial timestamp -> rc 1" "1" "$_rc"
 
 _run_rebuild ""
-assert_eq "empty → rc 1" "1" "$_rc"
+assert_eq "empty -> rc 1" "1" "$_rc"
 
 _run_rebuild "../../etc/passwd"
-assert_eq "path traversal → rc 1" "1" "$_rc"
+assert_eq "path traversal -> rc 1" "1" "$_rc"
 
-# ── Non-existent subvolume ──────────────────────────────────────────
 
 section "Non-existent subvolume"
 
 _run_rebuild "20250101-000000"
-assert_eq "missing subvol → rc 1" "1" "$_rc"
+assert_eq "missing subvol -> rc 1" "1" "$_rc"
 assert_contains "error about subvolume" "Subvolume not found" "$_out"
 assert_contains "suggests --list" "atomic-rebuild-uki --list" "$_out"
 
-# ── Tagged generation rebuild ────────────────────────────────────────
 
 section "Tagged generation rebuild"
 
@@ -198,10 +191,9 @@ mkdir -p "${_FAKE_BTRFS}/root-${TAGGED_GEN}/efi"
 rm -f "${_FAKE_ESP}/EFI/Linux/arch-${TAGGED_GEN}.efi" 2>/dev/null || true
 
 _run_rebuild "$TAGGED_GEN"
-assert_eq "tagged rebuild → exit 0" "0" "$_rc"
+assert_eq "tagged rebuild -> exit 0" "0" "$_rc"
 assert_contains "tagged gen in output" "$TAGGED_GEN" "$_out"
 
-# ── Cleanup trap structure ──────────────────────────────────────────
 
 section "Cleanup trap: structure verification"
 
@@ -214,22 +206,18 @@ assert_contains "rmdir MOUNT_DIR" 'rmdir' "$_script_content"
 assert_contains "unmounts BTRFS" 'BTRFS_MOUNT' "$_script_content"
 assert_contains "closes lock FD" 'LOCK_FD' "$_script_content"
 
-# ── Version and help ────────────────────────────────────────────────
 
 section "Version and help"
 
 run_cmd bash "$SCRIPT" --version
-assert_eq "version → exit 0" "0" "$_rc"
+assert_eq "version -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-rebuild-uki v" "$_out"
 
 run_cmd bash "$SCRIPT" --help
-assert_eq "help → exit 0" "0" "$_rc"
+assert_eq "help -> exit 0" "0" "$_rc"
 assert_contains "usage" "Usage" "$_out"
 assert_contains "list option" "list" "$_out"
 assert_contains "GEN_ID mentioned" "GEN_ID" "$_out"
-
-# ── Unknown option (real script requires root, so GEN_ID validation
-#    is tested in test_rebuild_uki.sh with patched script) ──────────
 
 section "Unknown option behavior"
 
@@ -242,10 +230,9 @@ sed -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
 chmod +x "$_TEST_UO"
 
 run_cmd bash "$_TEST_UO" --bogus
-assert_eq "unknown option → rc 1" "1" "$_rc"
+assert_eq "unknown option -> rc 1" "1" "$_rc"
 assert_contains "invalid GEN_ID error" "Invalid GEN_ID" "$_out"
 
-# ── list_orphans function structure ─────────────────────────────────
 
 section "list_orphans function structure"
 

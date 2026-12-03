@@ -42,7 +42,7 @@ EOF
 list_orphans() {
     ensure_btrfs_mounted || exit 1
 
-    echo "Subvolumes → UKI status:"
+    echo "Subvolumes -> UKI status:"
     echo ""
 
     local found=0

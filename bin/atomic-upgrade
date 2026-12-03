@@ -190,7 +190,7 @@ cleanup() {
 trap cleanup EXIT
 
 
-echo ":: Current: ${CURRENT_SUBVOL_RAW} → New: /${NEW_SUBVOL}"
+echo ":: Current: ${CURRENT_SUBVOL_RAW} -> New: /${NEW_SUBVOL}"
 echo ":: Command: ${CHROOT_CMD[*]}"
 [[ $SEPARATE_HOME -eq 1 ]] && echo ":: Home: isolated (home-${CUSTOM_TAG})"
 

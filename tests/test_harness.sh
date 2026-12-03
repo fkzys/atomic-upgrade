@@ -25,7 +25,7 @@ PASS=0
 FAIL=0
 TESTS=0
 
-# ── Test helpers ─────────────────────────────────────────────
+# Test helpers
 
 ok() {
     PASS=$((PASS + 1))
@@ -125,7 +125,7 @@ section() {
     echo "── $1 ──"
 }
 
-# ── Mock call tracking ──────────────────────────────────────
+# Mock call tracking
 
 mock_call_count() {
     local name="$1"
@@ -153,7 +153,7 @@ mock_clear_log() {
     : > "$log"
 }
 
-# ── Setup test environment ───────────────────────────────────
+# Setup test environment
 
 TESTDIR=$(mktemp -d)
 trap 'rm -rf "$TESTDIR"' EXIT
@@ -196,7 +196,7 @@ ENDSCRIPT
     chmod +x "${dir}/${name}"
 }
 
-# ── Reset atomic globals ────────────────────────────────────
+# Reset atomic globals
 # Call this between test sections to prevent state leakage.
 
 reset_atomic_globals() {
@@ -216,7 +216,7 @@ reset_atomic_globals() {
     CONFIG_FILE="${CONFIG_FILE:-/etc/atomic.conf}"
 }
 
-# ── Prepare environment before sourcing common.sh ────────────
+# Prepare environment before sourcing common.sh
 
 export PATH="${MOCK_BIN}:${PATH}"
 
@@ -261,7 +261,7 @@ PROJECT_ROOT="$(cd "$_HARNESS_DIR/.." && pwd)"
 # shellcheck source=../lib/atomic/common.sh
 source "${PROJECT_ROOT}/lib/atomic/common.sh"
 
-# ── Summary function ─────────────────────────────────────────
+# Summary function
 
 summary() {
     local name="${0##*/}"

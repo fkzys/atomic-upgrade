@@ -34,7 +34,7 @@ def _mock_run(responses):
         return ""
     return fake
 
-# ─── run() ───────────────────────────────────────────────────────────────────
+# run()
 
 class TestRun:
     def test_success(self):
@@ -61,11 +61,11 @@ class TestRun:
             run("blkid", "-s", "UUID", "-o", "value", "/dev/sda1")
             m.assert_called_once_with(
                 ("blkid", "-s", "UUID", "-o", "value", "/dev/sda1"),
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, check=False, text=True, timeout=10,
             )
 
 
-# ─── detect_root() — plain btrfs ────────────────────────────────────────────
+# detect_root() — plain btrfs
 
 FINDMNT_PLAIN = json.dumps({
     "filesystems": [{
@@ -147,7 +147,7 @@ class TestDetectRootPlain:
         assert info["fstype"] == "ext4"
 
 
-# ─── detect_root() — LUKS ───────────────────────────────────────────────────
+# detect_root() — LUKS
 
 FINDMNT_LUKS = json.dumps({
     "filesystems": [{
@@ -196,7 +196,7 @@ class TestDetectRootLuks:
         assert info["luks_uuid"] is None
 
 
-# ─── detect_root() — LVM ────────────────────────────────────────────────────
+# detect_root() — LVM
 
 FINDMNT_LVM = json.dumps({
     "filesystems": [{
@@ -239,7 +239,7 @@ class TestDetectRootLvm:
         assert info["root_arg"] == "/dev/mapper/vg0-root"
 
 
-# ─── _detect_dm_type() directly ─────────────────────────────────────────────
+# _detect_dm_type() directly
 
 class TestDetectDmType:
     def test_crypt_target(self):
@@ -268,7 +268,7 @@ class TestDetectDmType:
         assert info["type"] == "plain"
 
 
-# ─── build_cmdline() ────────────────────────────────────────────────────────
+# build_cmdline()
 
 class TestBuildCmdline:
     def test_plain_btrfs(self):
@@ -389,7 +389,7 @@ class TestBuildCmdline:
         assert parts[3].startswith("rootflags=")
 
 
-# ─── main() CLI ─────────────────────────────────────────────────────────────
+# main() CLI
 
 class TestMain:
     def test_no_args(self, capsys):
@@ -460,7 +460,7 @@ class TestMain:
             assert main() == 1
 
 
-# ─── Integration-style: full detect→cmdline ─────────────────────────────────
+# Integration-style: full detect->cmdline
 
 class TestIntegration:
     """End-to-end with all run() calls mocked."""
@@ -535,7 +535,7 @@ class TestIntegration:
             assert detect_root() == {}
 
     def test_dmsetup_not_found_falls_back_to_plain(self):
-        """Missing dmsetup → treated as plain (not LUKS/LVM)."""
+        """Missing dmsetup -> treated as plain (not LUKS/LVM)."""
         def fake(*cmd):
             if cmd == ("findmnt", "-n", "-J", "-o", "SOURCE,FSTYPE,OPTIONS", "/"):
                 return json.dumps({
@@ -554,7 +554,7 @@ class TestIntegration:
         assert info["root_arg"] == "/dev/mapper/vg0-root"
 
     def test_cryptsetup_status_missing_device_line(self):
-        """cryptsetup status without 'device:' line → luks_uuid stays None."""
+        """cryptsetup status without 'device:' line -> luks_uuid stays None."""
         responses = [
             (("findmnt", "-n", "-J", "-o", "SOURCE,FSTYPE,OPTIONS", "/"), FINDMNT_LUKS),
             (("dmsetup", "table", "--target", "crypt", "root_crypt"), "0 123 crypt aes"),

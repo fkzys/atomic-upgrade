@@ -13,8 +13,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/test_harness.sh"
 
 
-# ── All expected functions are defined ───────────────────────
-
 section "Function definitions"
 
 EXPECTED_FUNCTIONS=(
@@ -37,8 +35,6 @@ for fn in "${EXPECTED_FUNCTIONS[@]}"; do
 done
 
 
-# ── validate_config ──────────────────────────────────────────
-
 section "validate_config"
 
 make_mock mountpoint 'exit 0'
@@ -55,20 +51,20 @@ assert_rc "valid config passes" 0 validate_config
 # KEEP_GENERATIONS not a number
 KEEP_GENERATIONS="abc"
 run_cmd validate_config
-assert_eq "non-numeric KEEP_GENERATIONS → rc 1" "1" "$_rc"
+assert_eq "non-numeric KEEP_GENERATIONS -> rc 1" "1" "$_rc"
 KEEP_GENERATIONS=3
 
 # KEEP_GENERATIONS = 0
 KEEP_GENERATIONS=0
 run_cmd validate_config
-assert_eq "KEEP_GENERATIONS=0 → rc 1" "1" "$_rc"
+assert_eq "KEEP_GENERATIONS=0 -> rc 1" "1" "$_rc"
 assert_contains "KEEP_GENERATIONS error" "must be >= 1" "$_out"
 KEEP_GENERATIONS=3
 
 # NEW_ROOT == BTRFS_MOUNT
 NEW_ROOT="/same/path"; BTRFS_MOUNT="/same/path"
 run_cmd validate_config
-assert_eq "same paths → rc 1" "1" "$_rc"
+assert_eq "same paths -> rc 1" "1" "$_rc"
 assert_contains "same path error" "must be different" "$_out"
 NEW_ROOT="/run/atomic/newroot"; BTRFS_MOUNT="/run/atomic/temp_root"
 
@@ -76,15 +72,13 @@ NEW_ROOT="/run/atomic/newroot"; BTRFS_MOUNT="/run/atomic/temp_root"
 make_mock mountpoint 'exit 1'
 make_mock mount      'exit 1'
 run_cmd validate_config
-assert_eq "ESP not mounted → rc 1" "1" "$_rc"
+assert_eq "ESP not mounted -> rc 1" "1" "$_rc"
 assert_contains "ESP error" "ESP not mounted" "$_out"
 
 # Restore
 make_mock mountpoint 'exit 0'
 make_mock mount      'exit 0'
 
-
-# ── check_dependencies ──────────────────────────────────────
 
 section "check_dependencies"
 
@@ -112,12 +106,12 @@ make_mock_in "$_dep_bin" python3 'echo ""'
 _save_path="$PATH"
 PATH="$_dep_bin"
 run_cmd check_dependencies
-assert_eq "missing btrfs → rc 1" "1" "$_rc"
+assert_eq "missing btrfs -> rc 1" "1" "$_rc"
 assert_contains "reports missing btrfs" "btrfs" "$_out"
 PATH="$_save_path"
 
 
-# ── check_dependencies: missing ukify ──
+# check_dependencies: missing ukify
 _dep_bin2="${TESTDIR}/dep_bin2"
 mkdir -p "$_dep_bin2"
 for cmd in btrfs findmnt chroot unshare; do
@@ -130,11 +124,11 @@ make_mock_in "$_dep_bin2" python3 'echo ""'
 _save_path="$PATH"
 PATH="$_dep_bin2"
 run_cmd check_dependencies
-assert_eq "missing ukify → rc 1" "1" "$_rc"
+assert_eq "missing ukify -> rc 1" "1" "$_rc"
 assert_contains "reports missing ukify" "ukify" "$_out"
 PATH="$_save_path"
 
-# ── check_dependencies: missing python3 ──
+# check_dependencies: missing python3
 _dep_bin3="${TESTDIR}/dep_bin3"
 mkdir -p "$_dep_bin3"
 for cmd in btrfs ukify findmnt chroot unshare; do
@@ -145,11 +139,11 @@ done
 _save_path="$PATH"
 PATH="$_dep_bin3"
 run_cmd check_dependencies
-assert_eq "missing python3 → rc 1" "1" "$_rc"
+assert_eq "missing python3 -> rc 1" "1" "$_rc"
 assert_contains "reports missing python3" "python3" "$_out"
 PATH="$_save_path"
 
-# ── check_dependencies: LUKS root requires cryptsetup ──
+# check_dependencies: LUKS root requires cryptsetup
 _dep_bin4="${TESTDIR}/dep_bin4"
 mkdir -p "$_dep_bin4"
 for cmd in btrfs ukify findmnt chroot unshare; do
@@ -171,11 +165,11 @@ fi
 _save_path="$PATH"
 PATH="$_dep_bin4"
 run_cmd check_dependencies
-assert_eq "LUKS without cryptsetup → rc 1" "1" "$_rc"
+assert_eq "LUKS without cryptsetup -> rc 1" "1" "$_rc"
 assert_contains "reports missing cryptsetup" "cryptsetup" "$_out"
 PATH="$_save_path"
 
-# ── check_dependencies: all present → rc 0 ──
+# check_dependencies: all present -> rc 0
 _dep_bin5="${TESTDIR}/dep_bin5"
 mkdir -p "$_dep_bin5"
 for cmd in btrfs ukify findmnt chroot unshare; do
@@ -186,10 +180,10 @@ make_mock_in "$_dep_bin5" python3 'echo ""'
 _save_path="$PATH"
 PATH="$_dep_bin5"
 run_cmd check_dependencies
-assert_eq "all deps present → rc 0" "0" "$_rc"
+assert_eq "all deps present -> rc 0" "0" "$_rc"
 PATH="$_save_path"
 
-# ── check_dependencies: SBCTL_SIGN=1 requires sbctl ──
+# check_dependencies: SBCTL_SIGN=1 requires sbctl
 _dep_bin6="${TESTDIR}/dep_bin6"
 mkdir -p "$_dep_bin6"
 for cmd in btrfs ukify findmnt chroot unshare; do
@@ -202,13 +196,11 @@ _save_path="$PATH"
 SBCTL_SIGN=1
 PATH="$_dep_bin6"
 run_cmd check_dependencies
-assert_eq "SBCTL_SIGN=1 without sbctl → rc 1" "1" "$_rc"
+assert_eq "SBCTL_SIGN=1 without sbctl -> rc 1" "1" "$_rc"
 assert_contains "reports missing sbctl" "sbctl" "$_out"
 PATH="$_save_path"
 SBCTL_SIGN=0
 
-
-# ── is_child_of_aur_helper ──────────────────────────────────
 
 section "is_child_of_aur_helper"
 

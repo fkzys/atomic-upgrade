@@ -12,7 +12,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/test_harness.sh"
 
-# ── Setup ───────────────────────────────────────────────────
+# Setup
 
 SCRIPT="${PROJECT_ROOT}/bin/atomic-rebuild-uki"
 
@@ -21,25 +21,23 @@ SCRIPT="${PROJECT_ROOT}/bin/atomic-rebuild-uki"
 # so that the subsequent 'source' call succeeds.
 make_mock verify-lib "echo '${PROJECT_ROOT}/lib/atomic/common.sh'; exit 0"
 
-# ── Help flag (real script) ────────────────────────────────
 
 section "Help flag (real script)"
 
 run_cmd env _ATOMIC_NO_INIT=1 bash "$SCRIPT" --help
-assert_eq "help → exit 0" "0" "$_rc"
+assert_eq "help -> exit 0" "0" "$_rc"
 assert_contains "help shows usage" "Usage:" "$_out"
 assert_contains "help shows --list" "--list" "$_out"
 assert_contains "help shows GEN_ID" "GEN_ID" "$_out"
 assert_contains "help shows examples" "Examples:" "$_out"
 
 run_cmd env _ATOMIC_NO_INIT=1 bash "$SCRIPT" -h
-assert_eq "-h → exit 0" "0" "$_rc"
+assert_eq "-h -> exit 0" "0" "$_rc"
 
 run_cmd env _ATOMIC_NO_INIT=1 bash "$SCRIPT" -V
-assert_eq "-V → exit 0" "0" "$_rc"
+assert_eq "-V -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-rebuild-uki v" "$_out"
 
-# ── GEN_ID validation (patched script — bypasses EUID + validate_config) ──
 
 section "GEN_ID validation (patched script)"
 
@@ -50,7 +48,7 @@ sed \
     -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
     -e 's/^validate_config || exit 1$/# validate_config || exit 1/' \
     -e '/^UKI_PATH=.*GEN_ID.*efi"/a\
-# --- EARLY EXIT AFTER GEN_ID VALIDATION ---\
+# Early exit after GEN_ID validation\
 if [[ "${ATOMIC_EXIT_AFTER_VALIDATE:-}" == "1" ]]; then\
     echo "VALIDATE_OK"\
     echo "GEN_ID=${GEN_ID}"\
@@ -86,25 +84,24 @@ assert_eq "underscore in tag valid" "0" "$_rc"
 
 # Invalid GEN_IDs — should fail validation
 _run_rebuild "20250208"
-assert_eq "missing time → invalid" "1" "$_rc"
+assert_eq "missing time -> invalid" "1" "$_rc"
 assert_contains "missing time error" "YYYYMMDD-HHMMSS" "$_out"
 
 _run_rebuild "20250208-1347"
-assert_eq "short time → invalid" "1" "$_rc"
+assert_eq "short time -> invalid" "1" "$_rc"
 
 _run_rebuild "not-a-date"
-assert_eq "non-date → invalid" "1" "$_rc"
+assert_eq "non-date -> invalid" "1" "$_rc"
 
 _run_rebuild ""
-assert_eq "empty → invalid" "1" "$_rc"
+assert_eq "empty -> invalid" "1" "$_rc"
 
 _run_rebuild "../../etc/passwd"
-assert_eq "path traversal → invalid" "1" "$_rc"
+assert_eq "path traversal -> invalid" "1" "$_rc"
 
 _run_rebuild "20250208-134725/evil"
-assert_eq "slash in tag → invalid" "1" "$_rc"
+assert_eq "slash in tag -> invalid" "1" "$_rc"
 
-# ── list_orphans: verify the function exists in the real script ──
 
 section "list_orphans: verify function in real script"
 
@@ -121,7 +118,6 @@ assert_contains "has UKI missing message" 'UKI missing' "$_script_content"
 assert_contains "has empty message" 'No generation subvolumes found' "$_script_content"
 assert_contains "has reverse sort" 'sort -r' "$_script_content"
 
-# ── Overwrite confirmation: verify the prompt exists in real script ──
 
 section "Overwrite confirmation: verify in real script"
 
@@ -131,7 +127,6 @@ grep -qF '[y/N]' "$SCRIPT" && ok "has [y/N] default" || fail "has [y/N] default"
 grep -qF '[Yy]' "$SCRIPT" && ok "has [Yy] match pattern" || fail "has [Yy] match pattern"
 assert_contains "has aborted message" 'Aborted.' "$_script_content"
 
-# ── Cleanup trap: verify in real script ──
 
 section "Cleanup trap: verify in real script"
 
@@ -142,14 +137,13 @@ grep -q 'rmdir.*MOUNT_DIR' "$SCRIPT" && ok "cleanup removes MOUNT_DIR" || fail "
 grep -q 'umount.*BTRFS_MOUNT' "$SCRIPT" && ok "cleanup unmounts BTRFS" || fail "cleanup unmounts BTRFS"
 assert_contains "cleanup closes lock" 'LOCK_FD' "$_script_content"
 
-# ── Cleanup trap: behavioral test — rmdir only if umount succeeds ──
 
 section "Cleanup trap: behavioral test"
 
 _RMDIR_LOG="${TESTDIR}/rmdir_calls.log"
 _UMOUNT_LOG="${TESTDIR}/umount_calls.log"
 
-# Test 1: umount fails → rmdir must NOT be called
+# umount fails -> rmdir must NOT be called
 make_mock umount "echo \"\$*\" >> '${_UMOUNT_LOG}'; exit 1"
 make_mock rmdir "echo \"\$*\" >> '${_RMDIR_LOG}'; exit 0"
 make_mock mountpoint "exit 0"
@@ -186,7 +180,7 @@ else
     fail "rmdir NOT called when umount fails (called with: $(cat "$_RMDIR_LOG"))"
 fi
 
-# Test 2: umount succeeds → rmdir IS called
+# umount succeeds -> rmdir IS called
 rm -f "$_RMDIR_LOG" "$_UMOUNT_LOG"
 
 make_mock umount "echo \"\$*\" >> '${_UMOUNT_LOG}'; exit 0"
@@ -206,7 +200,6 @@ else
     fail "rmdir called when umount succeeds"
 fi
 
-# ── UKI path construction: verify in real script ──
 
 section "UKI path construction: verify in real script"
 
@@ -214,13 +207,12 @@ grep -q 'arch-.*\.efi' "$SCRIPT" && ok "has UKI path pattern" || fail "has UKI p
 assert_contains "uses GEN_ID in path" 'arch-${GEN_ID}' "$_script_content"
 grep -qF 'EFI/Linux' "$SCRIPT" && ok "uses ESP path" || fail "uses ESP path"
 
-# ── Rebuild flow: verify the sequence in real script ──
 
 section "Rebuild flow: verify sequence in real script"
 
 # Verify the script follows the expected order:
-# validate_config → check UKI exists → acquire_lock → ensure_btrfs →
-# validate_subvolume → mount → build_uki → sign → unmount
+# validate_config -> check UKI exists -> acquire_lock -> ensure_btrfs ->
+# validate_subvolume -> mount -> build_uki -> sign -> unmount
 assert_contains "has subvolume check" 'Checking subvolume' "$_script_content"
 assert_contains "has build UKI call" 'Building UKI' "$_script_content"
 assert_contains "has sign call" 'sign_uki' "$_script_content"

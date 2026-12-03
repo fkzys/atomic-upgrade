@@ -13,8 +13,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/test_harness.sh"
 
 
-# ── chroot_snapshot ───────────────────────────────────────────
-
 section "chroot_snapshot"
 
 _CS_ROOT="${TESTDIR}/cs_root"
@@ -29,7 +27,7 @@ _cs_setup() {
 
 make_mock umount 'exit 0'
 
-# ── Happy path: rc 0 + correct unshare flags ──
+# Happy path: rc 0 + correct unshare flags
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 mkdir -p "$LOCK_DIR"
@@ -37,7 +35,7 @@ make_mock mount   'exit 0'
 make_mock unshare 'echo "$*" > "'"${_CS_LOG}"'"; exit 0'
 
 run_cmd chroot_snapshot "$_CS_ROOT" /usr/bin/pacman -Syu
-assert_eq "happy path → rc 0" "0" "$_rc"
+assert_eq "happy path -> rc 0" "0" "$_rc"
 
 _cs_args=$(cat "$_CS_LOG" 2>/dev/null || echo "")
 assert_contains "uses --fork"          "--fork"        "$_cs_args"
@@ -52,16 +50,16 @@ assert_contains "passes SHELL"             "SHELL=/bin/bash"      "$_cs_args"
 assert_contains "forwards command"     "/usr/bin/pacman" "$_cs_args"
 assert_contains "forwards args"        "-Syu"           "$_cs_args"
 
-# ── Command failure → rc propagated ──
+# Command failure -> rc propagated
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 0'
 make_mock unshare 'exit 42'
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/false
-assert_eq "command failure → rc propagated" "42" "$_rc"
+assert_eq "command failure -> rc propagated" "42" "$_rc"
 
-# ── Multiple arguments forwarded ──
+# Multiple arguments forwarded
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 0'
@@ -74,7 +72,7 @@ assert_contains "multi-arg: --needed"   "--needed"   "$_cs_args"
 assert_contains "multi-arg: base-devel" "base-devel" "$_cs_args"
 assert_contains "multi-arg: git"        "git"        "$_cs_args"
 
-# ── LOCK_DIR exposed inside root ──
+# LOCK_DIR exposed inside root
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock_expose"
 mkdir -p "$LOCK_DIR"
@@ -86,16 +84,16 @@ run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
     && ok "LOCK_DIR created inside root" \
     || fail "LOCK_DIR not created inside root"
 
-# ── LOCK_DIR missing on host → no crash ──
+# LOCK_DIR missing on host -> no crash
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock_nonexistent_$$"
 make_mock mount   'exit 0'
 make_mock unshare 'exit 0'
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
-assert_eq "missing LOCK_DIR → no crash" "0" "$_rc"
+assert_eq "missing LOCK_DIR -> no crash" "0" "$_rc"
 
-# ── resolv.conf symlink: saved and restored ──
+# resolv.conf symlink: saved and restored
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 0'
@@ -111,7 +109,7 @@ run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
 _restored=$(readlink "${_CS_ROOT}/etc/resolv.conf" 2>/dev/null || echo "")
 assert_eq "resolv.conf link target matches" "$_orig_target" "$_restored"
 
-# ── resolv.conf regular file: not mangled ──
+# resolv.conf regular file: not mangled
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 0'
@@ -124,7 +122,7 @@ run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
     && ok "resolv.conf regular file preserved" \
     || fail "resolv.conf regular file lost or became symlink"
 
-# ── No resolv.conf in root: no crash ──
+# No resolv.conf in root: no crash
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 0'
@@ -132,9 +130,9 @@ make_mock unshare 'exit 0'
 rm -f "${_CS_ROOT}/etc/resolv.conf"
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
-assert_eq "no resolv.conf → no crash" "0" "$_rc"
+assert_eq "no resolv.conf -> no crash" "0" "$_rc"
 
-# ── resolv.conf symlink still restored after command failure ──
+# resolv.conf symlink still restored after command failure
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 0'
@@ -147,18 +145,18 @@ run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
     && ok "symlink restored even after failure" \
     || fail "symlink not restored after failure"
 
-# ── Mount failure → early return, unshare not called ──
+# Mount failure -> early return, unshare not called
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock mount   'exit 1'
 make_mock unshare 'echo "SHOULD_NOT_RUN" > "'"${_CS_LOG}"'"; exit 0'
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
-assert_eq "mount failure → rc 1" "1" "$_rc"
+assert_eq "mount failure -> rc 1" "1" "$_rc"
 _cs_ran=$(cat "$_CS_LOG" 2>/dev/null || echo "")
 assert_not_contains "unshare not called on mount failure" "SHOULD_NOT_RUN" "$_cs_ran"
 
-# ── efivarfs failure does not abort (|| true) ──
+# efivarfs failure does not abort (|| true)
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 make_mock unshare 'exit 0'
@@ -170,9 +168,9 @@ exit 0
 '
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
-assert_eq "efivarfs failure ignored → rc 0" "0" "$_rc"
+assert_eq "efivarfs failure ignored -> rc 0" "0" "$_rc"
 
-# ── Mount failure mid-chain → earlier mounts cleaned up ──
+# Mount failure mid-chain -> earlier mounts cleaned up
 _cs_setup
 LOCK_DIR="${TESTDIR}/cs_lock"
 mkdir -p "$LOCK_DIR"
@@ -183,21 +181,21 @@ _CS_UMOUNT_LOG="${TESTDIR}/cs_umount_cleanup.log"
 make_mock umount 'echo "$*" >> "'"${_CS_UMOUNT_LOG}"'"; exit 0'
 make_mock unshare 'echo "SHOULD_NOT_RUN" > "'"${_CS_LOG}"'"; exit 0'
 
-# devtmpfs fails → sysfs already mounted, must be cleaned up
+# devtmpfs fails -> sysfs already mounted, must be cleaned up
 make_mock mount '
 if echo "$*" | grep -q "devtmpfs"; then exit 1; fi
 exit 0
 '
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
-assert_eq "devtmpfs failure → rc 1" "1" "$_rc"
+assert_eq "devtmpfs failure -> rc 1" "1" "$_rc"
 _cs_ran=$(cat "$_CS_LOG" 2>/dev/null || echo "")
 assert_not_contains "unshare not called on devtmpfs failure" "SHOULD_NOT_RUN" "$_cs_ran"
 
 _cs_umount_out=$(cat "$_CS_UMOUNT_LOG")
 assert_contains "sysfs cleaned up after devtmpfs failure" "/sys" "$_cs_umount_out"
 
-# run tmpfs fails → dev, devpts, sysfs must be cleaned up
+# run tmpfs fails -> dev, devpts, sysfs must be cleaned up
 : > "$_CS_UMOUNT_LOG"
 : > "$_CS_LOG"
 
@@ -207,7 +205,7 @@ exit 0
 '
 
 run_cmd chroot_snapshot "$_CS_ROOT" /bin/true
-assert_eq "run tmpfs failure → rc 1" "1" "$_rc"
+assert_eq "run tmpfs failure -> rc 1" "1" "$_rc"
 _cs_ran=$(cat "$_CS_LOG" 2>/dev/null || echo "")
 assert_not_contains "unshare not called on run failure" "SHOULD_NOT_RUN" "$_cs_ran"
 

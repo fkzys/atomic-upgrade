@@ -6,7 +6,7 @@
 
 Atomic system upgrades for Arch Linux on Btrfs + UKI + optional Secure Boot.
 
-NixOS/Silverblue-style generational updates on plain Arch: Btrfs snapshot → chroot → upgrade → build UKI → sign → reboot. Rollback is selecting a previous UKI entry in the boot menu.
+NixOS/Silverblue-style generational updates on plain Arch: Btrfs snapshot -> chroot -> upgrade -> build UKI -> sign -> reboot. Rollback is selecting a previous UKI entry in the boot menu.
 
 ## Docs
 
@@ -36,7 +36,7 @@ sudo atomic-upgrade
   7. Sign with sbctl (if SBCTL_SIGN=1)
   8. Garbage collect old generations
         ↓
-  reboot → new generation active
+  reboot -> new generation active
 ```
 
 Rollback: select a previous UKI entry in the boot menu.
@@ -129,7 +129,7 @@ sudo atomic-rebuild-uki 20250208-134725                # rebuild UKI for specifi
 ### Example run
 
 ```
-:: Current: /root-20260220-141710 → New: /root-20260221-010551
+:: Current: /root-20260220-141710 -> New: /root-20260221-010551
 :: Command: /usr/bin/pacman -Syu
 :: Verifying current system...
 :: Verifying current subvolume...

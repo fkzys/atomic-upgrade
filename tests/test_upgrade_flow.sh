@@ -18,7 +18,7 @@ SCRIPT="${PROJECT_ROOT}/bin/atomic-upgrade"
 # Mock verify-lib
 make_mock verify-lib "echo '${PROJECT_ROOT}/lib/atomic/common.sh'; exit 0"
 
-# ── Setup ──────────────────────────────────────────────────────────────
+# Setup
 
 _FAKE_ESP="${TESTDIR}/fake_esp"
 _FAKE_BTRFS="${TESTDIR}/fake_btrfs"
@@ -52,7 +52,7 @@ mkdir -p "${_FAKE_NEWROOT}/efi"
 # Build mocks to inject after common.sh sourcing
 cat > "${TESTDIR}/upgrade-flow-mocks.txt" << MOCKS
 
-# === Test mocks ===
+# Injected test mocks
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 NEW_ROOT="${_FAKE_NEWROOT}"
@@ -154,7 +154,6 @@ _run_upgrade() {
         bash "$_TEST_SCRIPT" "$@"
 }
 
-# ── Successful basic upgrade ─────────────────────────────────────────
 
 section "Successful basic upgrade flow"
 
@@ -173,12 +172,11 @@ assert_contains "unmounting" "Unmounting new root" "$_out"
 assert_contains "garbage collection" "Running garbage collection" "$_out"
 assert_contains "ready message" "ready" "$_out"
 
-# ── Upgrade with --dry-run ───────────────────────────────────────────
 
 section "Upgrade with --dry-run"
 
 _run_upgrade --dry-run
-assert_eq "dry-run → exit 0" "0" "$_rc"
+assert_eq "dry-run -> exit 0" "0" "$_rc"
 assert_contains "DRY RUN header" "DRY RUN" "$_out"
 assert_contains "would create snapshot" "would create snapshot" "$_out"
 assert_contains "chroot command shown" "DRY RUN - chroot command" "$_out"
@@ -188,53 +186,47 @@ assert_contains "would run GC" "would run garbage collection" "$_out"
 assert_contains "DRY RUN complete" "DRY RUN complete" "$_out"
 assert_not_contains "no actual snapshot" "Creating snapshot" "$_out"
 
-# ── Upgrade with --no-gc ────────────────────────────────────────────
 
 section "Upgrade with --no-gc"
 
 _run_upgrade --no-gc
-assert_eq "no-gc → exit 0" "0" "$_rc"
+assert_eq "no-gc -> exit 0" "0" "$_rc"
 assert_contains "GC skipped" "Garbage collection skipped" "$_out"
 
-# ── Upgrade with custom tag ──────────────────────────────────────────
 
 section "Upgrade with --tag"
 
 _run_upgrade --tag pre-nvidia
-assert_eq "tagged upgrade → exit 0" "0" "$_rc"
+assert_eq "tagged upgrade -> exit 0" "0" "$_rc"
 assert_contains "tagged snapshot name" "root-20250615-120000-pre-nvidia" "$_out"
 
-# ── Upgrade with --separate-home (new home) ──────────────────────────
 
 section "Upgrade with --separate-home"
 
 rm -rf "${_FAKE_BTRFS}/home-myhome" 2>/dev/null || true
 
 _run_upgrade --separate-home -t myhome
-assert_eq "separate-home → exit 0" "0" "$_rc"
+assert_eq "separate-home -> exit 0" "0" "$_rc"
 assert_contains "home isolated" "Home: isolated" "$_out"
 assert_contains "creating home" "Creating home subvolume" "$_out"
 assert_contains "ready with home" "home: home-myhome" "$_out"
 
-# ── Upgrade with --separate-home (existing home) ─────────────────────
 
 section "Upgrade with existing home"
 
 mkdir -p "${_FAKE_BTRFS}/home-existing"
 
 _run_upgrade --separate-home -t existing
-assert_eq "existing home → exit 0" "0" "$_rc"
+assert_eq "existing home -> exit 0" "0" "$_rc"
 assert_contains "using existing" "Using existing home" "$_out"
 
-# ── Upgrade with custom command ──────────────────────────────────────
 
 section "Upgrade with custom command"
 
 _run_upgrade -- pacman -S vim
-assert_eq "custom command → exit 0" "0" "$_rc"
+assert_eq "custom command -> exit 0" "0" "$_rc"
 assert_contains "custom command shown" "pacman -S vim" "$_out"
 
-# ── Error: chroot command fails → cleanup triggered ──────────────────
 
 section "Error: chroot command failure"
 
@@ -246,12 +238,11 @@ run_cmd env \
     PATH="${MOCK_BIN}:${PATH}" \
     bash "$_TEST_SCRIPT"
 
-assert_eq "chroot fail → exit 1" "1" "$_rc"
+assert_eq "chroot fail -> exit 1" "1" "$_rc"
 assert_contains "error message" "Command failed" "$_out"
 assert_contains "cleaning up" "Cleaning up" "$_out"
 assert_contains "removing snapshot" "Removing failed snapshot" "$_out"
 
-# ── Error: kernel not found in current system ────────────────────────
 
 section "Error: kernel not found"
 
@@ -259,26 +250,24 @@ section "Error: kernel not found"
 rm -f /tmp/atomic-test-boot/vmlinuz-linux
 
 _run_upgrade
-assert_eq "missing kernel → exit 1" "1" "$_rc"
+assert_eq "missing kernel -> exit 1" "1" "$_rc"
 assert_contains "kernel error" "No kernel" "$_out"
 
 # Restore
 touch /tmp/atomic-test-boot/vmlinuz-linux
 
-# ── Error: initramfs not found ───────────────────────────────────────
 
 section "Error: initramfs not found"
 
 rm -f /tmp/atomic-test-boot/initramfs-linux.img
 
 _run_upgrade
-assert_eq "missing initramfs → exit 1" "1" "$_rc"
+assert_eq "missing initramfs -> exit 1" "1" "$_rc"
 assert_contains "initramfs error" "No initramfs" "$_out"
 
 # Restore
 touch /tmp/atomic-test-boot/initramfs-linux.img
 
-# ── Cleanup trap structure verification ─────────────────────────────
 
 section "Cleanup trap: structure verification"
 
@@ -296,7 +285,6 @@ assert_contains "lazy unmount fallback" "umount -Rl" "$_script_content"
 assert_contains "rollback condition: exit_code" 'exit_code -ne 0' "$_script_content"
 assert_contains "rollback condition: SNAPSHOT_CREATED" 'SNAPSHOT_CREATED' "$_script_content"
 
-# ── fstab home update warning ───────────────────────────────────────
 
 section "fstab home update warning"
 
@@ -376,7 +364,7 @@ run_cmd env \
     PATH="${MOCK_BIN}:${PATH}" \
     bash "$_TEST_SCRIPT_FSTAB" --separate-home -t fstab
 
-assert_eq "fstab home fail → exit 0" "0" "$_rc"
+assert_eq "fstab home fail -> exit 0" "0" "$_rc"
 assert_contains "fstab warning" "Could not update /home in fstab" "$_out"
 
 summary

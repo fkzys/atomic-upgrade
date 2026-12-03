@@ -13,8 +13,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/test_harness.sh"
 
 
-# ── populate_home_skeleton ─────────────────────
-
 section "populate_home_skeleton"
 
 # Create a fake home directory with a test user.
@@ -57,21 +55,21 @@ _phs_test() {
     populate_home_skeleton "$target" "$copy_files"
 }
 
-# Test: normal file copy works
+# Normal file copy works
 rm -rf "${_PHS_TARGET:?}"/*
 run_cmd _phs_test "$_PHS_TARGET" ".bashrc"
 assert_eq "normal copy succeeds" "0" "$_rc"
 [[ -f "${_PHS_TARGET}/${_PHS_USER}/.bashrc" ]] \
     && ok "normal file copied" || fail "normal file not copied"
 
-# Test: directory copy works
+# Directory copy works
 rm -rf "${_PHS_TARGET:?}"/*
 run_cmd _phs_test "$_PHS_TARGET" ".ssh"
 assert_eq "dir copy succeeds" "0" "$_rc"
 [[ -f "${_PHS_TARGET}/${_PHS_USER}/.ssh/id_rsa" ]] \
     && ok "nested file copied" || fail "nested file not copied"
 
-# Test: path traversal is blocked — file must NOT appear
+# Path traversal is blocked — file must NOT appear
 rm -rf "${_PHS_TARGET:?}"/*
 run_cmd _phs_test "$_PHS_TARGET" "../shadow_file"
 assert_eq "traversal does not crash" "0" "$_rc"
@@ -80,7 +78,7 @@ assert_eq "traversal does not crash" "0" "$_rc"
 [[ ! -f "${_PHS_TARGET}/shadow_file" ]] \
     && ok "traversal file not copied (resolved)" || fail "traversal file appeared at target root"
 
-# Test: absolute path is blocked
+# Absolute path is blocked
 rm -rf "${_PHS_TARGET:?}"/*
 run_cmd _phs_test "$_PHS_TARGET" "/etc/passwd"
 assert_eq "absolute path does not crash" "0" "$_rc"
@@ -89,14 +87,14 @@ assert_eq "absolute path does not crash" "0" "$_rc"
 [[ ! -f "${_PHS_TARGET}/etc/passwd" ]] \
     && ok "absolute path not at target root" || fail "absolute path appeared at target root"
 
-# Test: empty copy_files produces skeleton with user directory
+# Empty copy_files produces skeleton with user directory
 rm -rf "${_PHS_TARGET:?}"/*
 run_cmd _phs_test "$_PHS_TARGET" ""
 assert_eq "empty copy_files does not crash" "0" "$_rc"
 [[ -d "${_PHS_TARGET}/${_PHS_USER}" ]] \
     && ok "user dir created with empty copy_files" || fail "user dir not created"
 
-# Test: glob characters in copy_files treated literally (not expanded)
+# Glob characters in copy_files treated literally (not expanded)
 rm -rf "${_PHS_TARGET:?}"/*
 # Verify noglob state is restored after the function call
 _phs_noglob_before=$(set +o | grep noglob)

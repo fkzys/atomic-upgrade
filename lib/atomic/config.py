@@ -20,9 +20,9 @@ Usage:
 """
 
 import json
+import os
 import shlex
 import sys
-import os
 from pathlib import Path
 
 DEFAULT_CONFIG = {
@@ -93,10 +93,11 @@ def parse_config(path=None):
             print(f"WARN: Unknown config key ignored: {key}", file=sys.stderr)
             continue
 
-        if len(value) >= 2:
-            if (value.startswith('"') and value.endswith('"')) or \
-               (value.startswith("'") and value.endswith("'")):
-                value = value[1:-1]
+        if len(value) >= 2 and (
+            (value.startswith('"') and value.endswith('"'))
+            or (value.startswith("'") and value.endswith("'"))
+        ):
+            value = value[1:-1]
         config[key] = value
 
     return config

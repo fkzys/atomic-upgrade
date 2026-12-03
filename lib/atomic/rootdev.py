@@ -32,6 +32,7 @@ def run(*cmd: str) -> str:
         result = subprocess.run(
             cmd,
             capture_output=True,
+            check=False,
             text=True,
             timeout=10,
         )

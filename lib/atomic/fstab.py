@@ -25,12 +25,12 @@ Safety features:
 
 import os
 import re
+import shutil
 import stat as stat_mod
 import sys
-import shutil
 import tempfile
-from pathlib import Path
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass

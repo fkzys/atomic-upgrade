@@ -22,7 +22,7 @@ PASS=0
 FAIL=0
 TESTS=0
 
-# ── Test helpers ─────────────────────────────────────────────
+# Test helpers
 
 ok()   { PASS=$((PASS+1)); TESTS=$((TESTS+1)); echo "  ✓ $1"; }
 fail() { FAIL=$((FAIL+1)); TESTS=$((TESTS+1)); echo "  ✗ $1"; }
@@ -49,7 +49,7 @@ run_cmd() { _rc=0; _out=$("$@" 2>&1) || _rc=$?; }
 
 section() { echo ""; echo "── $1 ──"; }
 
-# ── Setup ─────────────────────────────────────────────────────
+# Setup
 
 TESTDIR=$(mktemp -d)
 trap 'rm -rf "$TESTDIR"' EXIT
@@ -63,7 +63,7 @@ CONF_DIR="${TESTDIR}/conf"
 mkdir -p "${PREFIX}/usr/lib/atomic" "${PREFIX}/usr/bin" \
          "${PREFIX}/usr/local/bin" "$MOCK_BIN" "$CONF_DIR"
 
-# ── Copy and patch project files ──────────────────────────────
+# Copy and patch project files
 # Integration tests run against real scripts, but paths like
 # /usr/lib/atomic and /usr/bin/pacman are hardcoded.
 # We sed-patch them to point to our test prefix.
@@ -100,7 +100,7 @@ sed "s|${PREFIX}/usr/lib/atomic|${TESTDIR}/nonexistent_lib|g" \
     "${PREFIX}/usr/local/bin/pacman-wrapper" > "${PREFIX}/usr/local/bin/pacman-wrapper-broken"
 chmod +x "${PREFIX}/usr/local/bin/pacman-wrapper-broken"
 
-# ── Mock system commands ──────────────────────────────────────
+# Mock system commands
 
 cat > "${MOCK_BIN}/verify-lib" <<'MOCK'
 #!/bin/bash
@@ -143,7 +143,7 @@ chmod +x "${MOCK_BIN}/findmnt"
 
 export PATH="${MOCK_BIN}:${PATH}"
 
-# ── Config files ──────────────────────────────────────────────
+# Config files
 
 cat > "${CONF_DIR}/guard_off.conf" <<'EOF'
 UPGRADE_GUARD=0
@@ -168,62 +168,58 @@ WRAPPER="${PREFIX}/usr/local/bin/pacman-wrapper"
 WRAPPER_BROKEN="${PREFIX}/usr/local/bin/pacman-wrapper-broken"
 
 
-# ═══════════════════════════════════════════════════════════════
-#  atomic-guard
-# ═══════════════════════════════════════════════════════════════
-
 section "guard: UPGRADE_GUARD=0 bypasses everything"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_off.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "guard disabled → exit 0" "0" "$_rc"
+assert_eq "guard disabled -> exit 0" "0" "$_rc"
 
 # Quoted value
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_off_quoted.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "guard disabled (quoted) → exit 0" "0" "$_rc"
+assert_eq "guard disabled (quoted) -> exit 0" "0" "$_rc"
 
 # Disabled guard ignores ATOMIC_UPGRADE context too
 run_cmd env ATOMIC_UPGRADE=1 CONFIG_FILE="${CONF_DIR}/guard_off.conf" \
     LOCK_FILE="$TEST_LOCK" bash "$GUARD"
-assert_eq "guard disabled + ATOMIC_UPGRADE → exit 0" "0" "$_rc"
+assert_eq "guard disabled + ATOMIC_UPGRADE -> exit 0" "0" "$_rc"
 
 
 section "guard: UPGRADE_GUARD=1 blocks direct calls"
 
-# Not called from pacman → is_sysupgrade can't find pacman
-# in process tree → blocks for safety
+# Not called from pacman -> is_sysupgrade can't find pacman
+# in process tree -> blocks for safety
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "guard enabled → exit 1" "1" "$_rc"
+assert_eq "guard enabled -> exit 1" "1" "$_rc"
 assert_contains "block message mentions atomic-upgrade" "atomic-upgrade" "$_out"
 # Verify diagnostic message when pacman not in process tree
 assert_contains "shows process tree diagnostic" "pacman not found in process tree" "$_out"
 
 
-section "guard: default config → guard active"
+section "guard: default config -> guard active"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/empty.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "empty config → default guard active → exit 1" "1" "$_rc"
+assert_eq "empty config -> default guard active -> exit 1" "1" "$_rc"
 
 
-section "guard: missing config → defaults → blocks"
+section "guard: missing config -> defaults -> blocks"
 
 run_cmd env CONFIG_FILE="${TESTDIR}/nonexistent.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "missing config → exit 1" "1" "$_rc"
+assert_eq "missing config -> exit 1" "1" "$_rc"
 
 
-section "guard: common.sh load failure → safe default (block)"
+section "guard: common.sh load failure -> safe default (block)"
 
-# verify-lib fails → common.sh not loaded → UPGRADE_GUARD unset
-# → ${UPGRADE_GUARD:-1} == "1" → guard active
+# verify-lib fails -> common.sh not loaded -> UPGRADE_GUARD unset
+# -> ${UPGRADE_GUARD:-1} == "1" -> guard active
 run_cmd env LOCK_FILE="$TEST_LOCK" bash "$GUARD_BROKEN"
-assert_eq "broken lib → safe default → exit 1" "1" "$_rc"
+assert_eq "broken lib -> safe default -> exit 1" "1" "$_rc"
 
 
-section "guard: ATOMIC_UPGRADE + lock held → pass"
+section "guard: ATOMIC_UPGRADE + lock held -> pass"
 
 # Background process holds an exclusive flock
 (
@@ -236,62 +232,58 @@ sleep 0.2
 
 run_cmd env ATOMIC_UPGRADE=1 CONFIG_FILE="${CONF_DIR}/guard_on.conf" \
     LOCK_FILE="$TEST_LOCK" bash "$GUARD"
-assert_eq "ATOMIC_UPGRADE + lock held → exit 0" "0" "$_rc"
+assert_eq "ATOMIC_UPGRADE + lock held -> exit 0" "0" "$_rc"
 
 kill $LOCK_PID 2>/dev/null
 wait $LOCK_PID 2>/dev/null || true
 
 
-section "guard: ATOMIC_UPGRADE + lock file missing → fail"
+section "guard: ATOMIC_UPGRADE + lock file missing -> fail"
 
 rm -f "$TEST_LOCK"
 run_cmd env ATOMIC_UPGRADE=1 CONFIG_FILE="${CONF_DIR}/guard_on.conf" \
     LOCK_FILE="$TEST_LOCK" bash "$GUARD"
-assert_eq "ATOMIC_UPGRADE, no lock file → exit 1" "1" "$_rc"
+assert_eq "ATOMIC_UPGRADE, no lock file -> exit 1" "1" "$_rc"
 
 
-section "guard: ATOMIC_UPGRADE + lock file exists but not held → fail"
+section "guard: ATOMIC_UPGRADE + lock file exists but not held -> fail"
 
 touch "$TEST_LOCK"
 run_cmd env ATOMIC_UPGRADE=1 CONFIG_FILE="${CONF_DIR}/guard_on.conf" \
     LOCK_FILE="$TEST_LOCK" bash "$GUARD"
-assert_eq "ATOMIC_UPGRADE, lock not held → exit 1" "1" "$_rc"
+assert_eq "ATOMIC_UPGRADE, lock not held -> exit 1" "1" "$_rc"
 
 
-# ═══════════════════════════════════════════════════════════════
-#  pacman-wrapper
-# ═══════════════════════════════════════════════════════════════
-
-section "wrapper: UPGRADE_GUARD=0 → all calls pass through"
+section "wrapper: UPGRADE_GUARD=0 -> all calls pass through"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_off.conf" bash "$WRAPPER" -Syu
-assert_eq "-Syu with guard off → exit 0" "0" "$_rc"
+assert_eq "-Syu with guard off -> exit 0" "0" "$_rc"
 assert_contains "-Syu reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 assert_not_contains "no hint shown" "atomic-upgrade" "$_out"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_off.conf" bash "$WRAPPER" -S vim
-assert_eq "-S vim with guard off → exit 0" "0" "$_rc"
+assert_eq "-S vim with guard off -> exit 0" "0" "$_rc"
 assert_contains "-S vim reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_off.conf" bash "$WRAPPER" -Q
-assert_eq "-Q with guard off → exit 0" "0" "$_rc"
+assert_eq "-Q with guard off -> exit 0" "0" "$_rc"
 assert_contains "-Q reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 
 
-section "wrapper: ATOMIC_UPGRADE=1 → immediate bypass"
+section "wrapper: ATOMIC_UPGRADE=1 -> immediate bypass"
 
 run_cmd env ATOMIC_UPGRADE=1 CONFIG_FILE="${CONF_DIR}/guard_on.conf" \
     bash "$WRAPPER" -Syu
-assert_eq "ATOMIC_UPGRADE bypass → exit 0" "0" "$_rc"
+assert_eq "ATOMIC_UPGRADE bypass -> exit 0" "0" "$_rc"
 assert_contains "reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 assert_not_contains "no hint" "atomic-upgrade" "$_out"
 
 
 section "wrapper: -Syu blocked (non-interactive)"
 
-# stdin is not a terminal → wrapper aborts for safety
+# stdin is not a terminal -> wrapper aborts for safety
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash "$WRAPPER" -Syu < /dev/null
-assert_eq "-Syu non-interactive → exit 1" "1" "$_rc"
+assert_eq "-Syu non-interactive -> exit 1" "1" "$_rc"
 assert_contains "shows hint" "atomic-upgrade" "$_out"
 assert_contains "non-interactive abort" "Non-interactive" "$_out"
 assert_not_contains "pacman not called" "MOCK_PACMAN_CALLED" "$_out"
@@ -300,18 +292,18 @@ section "wrapper: stdin handling edge cases"
 
 # Pipe with "y" — wrapper detects non-TTY and aborts safely
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash -c "echo \"y\" | bash \"${WRAPPER}\" -Syu"
-assert_eq "piped y → non-interactive abort" "1" "$_rc"
+assert_eq "piped y -> non-interactive abort" "1" "$_rc"
 assert_contains "non-interactive message" "Non-interactive" "$_out"
 assert_not_contains "pacman not called on pipe" "MOCK_PACMAN_CALLED" "$_out"
 
 # Redirect from /dev/null — explicit non-interactive
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash "$WRAPPER" -Syu < /dev/null
-assert_eq "redirect /dev/null → exit 1" "1" "$_rc"
+assert_eq "redirect /dev/null -> exit 1" "1" "$_rc"
 assert_contains "non-interactive abort" "Non-interactive" "$_out"
 
 # Empty pipe — same non-interactive path
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash -c "echo \"\" | bash \"${WRAPPER}\" -Syu"
-assert_eq "empty pipe → exit 1" "1" "$_rc"
+assert_eq "empty pipe -> exit 1" "1" "$_rc"
 assert_not_contains "empty pipe no pacman" "MOCK_PACMAN_CALLED" "$_out"
 
 
@@ -319,14 +311,14 @@ section "wrapper: --sync --sysupgrade blocked (long form)"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" \
     bash "$WRAPPER" --sync --sysupgrade < /dev/null
-assert_eq "long form → exit 1" "1" "$_rc"
+assert_eq "long form -> exit 1" "1" "$_rc"
 assert_contains "long form shows hint" "atomic-upgrade" "$_out"
 
 
 section "wrapper: -Syyu blocked (double refresh)"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash "$WRAPPER" -Syyu < /dev/null
-assert_eq "-Syyu → exit 1" "1" "$_rc"
+assert_eq "-Syyu -> exit 1" "1" "$_rc"
 assert_contains "-Syyu shows hint" "atomic-upgrade" "$_out"
 
 
@@ -336,7 +328,7 @@ for args in "-S vim" "-S vim firefox" "-Ss kernel" "-Si linux" \
             "-Q" "-Qi bash" "-R vim" "-Rns vim" "-F ls" "-Fy"; do
     # shellcheck disable=SC2086
     run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash "$WRAPPER" $args
-    assert_eq "'pacman $args' → exit 0" "0" "$_rc"
+    assert_eq "'pacman $args' -> exit 0" "0" "$_rc"
     assert_contains "'pacman $args' reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 done
 
@@ -344,14 +336,14 @@ done
 section "wrapper: no arguments passes through"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash "$WRAPPER"
-assert_eq "no args → exit 0" "0" "$_rc"
+assert_eq "no args -> exit 0" "0" "$_rc"
 assert_contains "no args reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 
 
 section "wrapper: -Sy warns about partial upgrade"
 
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" bash "$WRAPPER" -Sy
-assert_eq "-Sy → exit 0" "0" "$_rc"
+assert_eq "-Sy -> exit 0" "0" "$_rc"
 assert_contains "-Sy partial upgrade warning" "partial" "$_out"
 assert_contains "-Sy still reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 
@@ -361,41 +353,37 @@ section "wrapper: arguments after -- not parsed"
 # -- stops option parsing; -Syu after it is not a flag
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" \
     bash "$WRAPPER" -S -- -Syu
-assert_eq "args after -- not parsed → exit 0" "0" "$_rc"
+assert_eq "args after -- not parsed -> exit 0" "0" "$_rc"
 assert_contains "reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 
 
-section "wrapper: common.sh load failure → safe default (blocks -Syu)"
+section "wrapper: common.sh load failure -> safe default (blocks -Syu)"
 
 run_cmd bash "$WRAPPER_BROKEN" -Syu < /dev/null
-assert_eq "broken lib + -Syu → exit 1" "1" "$_rc"
+assert_eq "broken lib + -Syu -> exit 1" "1" "$_rc"
 
 # Non-sysupgrade still passes through
 run_cmd bash "$WRAPPER_BROKEN" -S vim
-assert_eq "broken lib + -S → exit 0" "0" "$_rc"
+assert_eq "broken lib + -S -> exit 0" "0" "$_rc"
 assert_contains "reaches pacman" "MOCK_PACMAN_CALLED" "$_out"
 
-
-# ═══════════════════════════════════════════════════════════════
-#  Config propagation end-to-end
-# ═══════════════════════════════════════════════════════════════
 
 section "config: runtime toggle without restart"
 
 # Simulate: guard was on, user disables it, immediate effect
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "step 1: guard on → blocks" "1" "$_rc"
+assert_eq "step 1: guard on -> blocks" "1" "$_rc"
 
 # "User edits config"
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_off.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "step 2: guard off → passes" "0" "$_rc"
+assert_eq "step 2: guard off -> passes" "0" "$_rc"
 
 # "User re-enables"
 run_cmd env CONFIG_FILE="${CONF_DIR}/guard_on.conf" LOCK_FILE="$TEST_LOCK" \
     bash "$GUARD"
-assert_eq "step 3: guard on again → blocks" "1" "$_rc"
+assert_eq "step 3: guard on again -> blocks" "1" "$_rc"
 
 
 section "config: guard and wrapper agree on same config"
@@ -423,10 +411,7 @@ assert_eq "guard passes" "0" "$guard_rc"
 assert_eq "wrapper passes" "0" "$wrapper_rc"
 
 
-# ═══════════════════════════════════════════════════════════════
-#  RESULTS
-# ═══════════════════════════════════════════════════════════════
-
+# Results
 echo ""
 echo "════════════════════════════════════"
 echo " Results: $PASS passed, $FAIL failed (total: $TESTS)"

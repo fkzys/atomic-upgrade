@@ -12,7 +12,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/test_harness.sh"
 
-# ── Setup ───────────────────────────────────────────────────
+# Setup
 
 SCRIPT="${PROJECT_ROOT}/bin/atomic-upgrade"
 
@@ -59,12 +59,11 @@ run_upgrade_parse() {
     run_cmd env ATOMIC_EXIT_AFTER_PARSE=1 CONFIG_FILE="${TESTDIR}/test-empty.conf" bash "$TEST_SCRIPT" "$@"
 }
 
-# ── Help & version (real script, no patching needed) ───────
 
 section "Help & version"
 
 run_cmd bash "$SCRIPT" --help
-assert_eq "help → exit 0" "0" "$_rc"
+assert_eq "help -> exit 0" "0" "$_rc"
 assert_contains "help shows Usage" "Usage:" "$_out"
 assert_contains "help shows --dry-run" "--dry-run" "$_out"
 assert_contains "help shows --tag" "--tag" "$_out"
@@ -73,51 +72,48 @@ assert_contains "help shows --separate-home" "--separate-home" "$_out"
 assert_contains "help shows --copy-files" "--copy-files" "$_out"
 
 run_cmd bash "$SCRIPT" -h
-assert_eq "-h → exit 0" "0" "$_rc"
+assert_eq "-h -> exit 0" "0" "$_rc"
 
 run_cmd bash "$SCRIPT" -V
-assert_eq "-V → exit 0" "0" "$_rc"
+assert_eq "-V -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-upgrade v" "$_out"
 
 run_cmd bash "$SCRIPT" --version
-assert_eq "--version → exit 0" "0" "$_rc"
+assert_eq "--version -> exit 0" "0" "$_rc"
 
-# ── Argument parsing: errors (real script, exits before validate_config) ──
 
 section "Argument parsing: error cases (real script)"
 
 run_upgrade --unknown
-assert_eq "unknown option → rc 1" "1" "$_rc"
+assert_eq "unknown option -> rc 1" "1" "$_rc"
 assert_contains "unknown option error" "Unknown option" "$_out"
 
 run_upgrade bare-arg
-assert_eq "bare argument → rc 1" "1" "$_rc"
+assert_eq "bare argument -> rc 1" "1" "$_rc"
 assert_contains "bare arg error" "Unexpected argument" "$_out"
 
 run_upgrade --tag
-assert_eq "--tag without arg → rc 1" "1" "$_rc"
+assert_eq "--tag without arg -> rc 1" "1" "$_rc"
 assert_contains "--tag error message" "requires an argument" "$_out"
 
 run_upgrade -t
-assert_eq "-t without arg → rc 1" "1" "$_rc"
+assert_eq "-t without arg -> rc 1" "1" "$_rc"
 
 run_upgrade --copy-files
-assert_eq "--copy-files without arg → rc 1" "1" "$_rc"
+assert_eq "--copy-files without arg -> rc 1" "1" "$_rc"
 assert_contains "--copy-files error message" "requires an argument" "$_out"
 
-# ── Constraint checks (real script, exits before validate_config) ──
 
 section "Constraint checks (real script)"
 
 run_upgrade --separate-home
-assert_eq "separate-home without tag → rc 1" "1" "$_rc"
+assert_eq "separate-home without tag -> rc 1" "1" "$_rc"
 assert_contains "separate-home error" "requires --tag" "$_out"
 
 run_upgrade --copy-files ".bashrc"
-assert_eq "copy-files without separate-home → rc 1" "1" "$_rc"
+assert_eq "copy-files without separate-home -> rc 1" "1" "$_rc"
 assert_contains "copy-files error" "requires --separate-home" "$_out"
 
-# ── Tag validation (patched script to avoid validate_config) ──
 
 section "Tag validation (patched script)"
 
@@ -125,31 +121,30 @@ section "Tag validation (patched script)"
 # before validate_config so we get clean exit codes.
 
 run_upgrade_parse -t "pre-nvidia"
-assert_eq "valid tag hyphen → rc 0" "0" "$_rc"
+assert_eq "valid tag hyphen -> rc 0" "0" "$_rc"
 
 run_upgrade_parse -t "test_123"
-assert_eq "valid tag underscore → rc 0" "0" "$_rc"
+assert_eq "valid tag underscore -> rc 0" "0" "$_rc"
 
 run_upgrade -t "with spaces"
-assert_eq "tag with spaces → rc 1" "1" "$_rc"
+assert_eq "tag with spaces -> rc 1" "1" "$_rc"
 assert_contains "spaces error" "Invalid tag" "$_out"
 
 run_upgrade -t "with/slash"
-assert_eq "tag with slash → rc 1" "1" "$_rc"
+assert_eq "tag with slash -> rc 1" "1" "$_rc"
 
 run_upgrade -t "with.dot"
-assert_eq "tag with dot → rc 1" "1" "$_rc"
+assert_eq "tag with dot -> rc 1" "1" "$_rc"
 
 # 49 characters — too long
 run_upgrade -t "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-assert_eq "tag too long (49 chars) → rc 1" "1" "$_rc"
+assert_eq "tag too long (49 chars) -> rc 1" "1" "$_rc"
 assert_contains "too long error" "Tag too long" "$_out"
 
 # 48 characters — exactly at limit
 run_upgrade_parse -t "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-assert_eq "tag at limit (48 chars) → rc 0" "0" "$_rc"
+assert_eq "tag at limit (48 chars) -> rc 0" "0" "$_rc"
 
-# ── Argument parsing: variable inspection via early-exit patch ──
 
 section "Argument parsing: variable state (patched script)"
 
@@ -161,17 +156,17 @@ assert_eq "CUSTOM_TAG empty" "CUSTOM_TAG=" "$(echo "$_out" | grep '^CUSTOM_TAG='
 assert_eq "NO_GC=0" "NO_GC=0" "$(echo "$_out" | grep '^NO_GC=')"
 
 run_upgrade_parse -n
-assert_eq "-n → DRY_RUN=1" "DRY_RUN=1" "$(echo "$_out" | grep '^DRY_RUN=')"
+assert_eq "-n -> DRY_RUN=1" "DRY_RUN=1" "$(echo "$_out" | grep '^DRY_RUN=')"
 
 run_upgrade_parse --no-gc
-assert_eq "--no-gc → NO_GC=1" "NO_GC=1" "$(echo "$_out" | grep '^NO_GC=')"
+assert_eq "--no-gc -> NO_GC=1" "NO_GC=1" "$(echo "$_out" | grep '^NO_GC=')"
 
 run_upgrade_parse --separate-home -t mytag
 assert_eq "SEPARATE_HOME=1" "SEPARATE_HOME=1" "$(echo "$_out" | grep '^SEPARATE_HOME=')"
 assert_eq "CUSTOM_TAG=mytag" "CUSTOM_TAG=mytag" "$(echo "$_out" | grep '^CUSTOM_TAG=')"
 
 run_upgrade_parse --tag pre-nvidia
-assert_eq "-t → CUSTOM_TAG" "CUSTOM_TAG=pre-nvidia" "$(echo "$_out" | grep '^CUSTOM_TAG=')"
+assert_eq "-t -> CUSTOM_TAG" "CUSTOM_TAG=pre-nvidia" "$(echo "$_out" | grep '^CUSTOM_TAG=')"
 
 run_upgrade_parse --copy-files ".bashrc .ssh" --separate-home -t test
 assert_eq "COPY_FILES set" "COPY_FILES=.bashrc .ssh" "$(echo "$_out" | grep '^COPY_FILES=')"
@@ -182,7 +177,6 @@ assert_eq "combined: DRY_RUN=1" "DRY_RUN=1" "$(echo "$_out" | grep '^DRY_RUN=')"
 assert_eq "combined: NO_GC=1" "NO_GC=1" "$(echo "$_out" | grep '^NO_GC=')"
 assert_eq "combined: CUSTOM_TAG" "CUSTOM_TAG=pre-nvidia" "$(echo "$_out" | grep '^CUSTOM_TAG=')"
 
-# ── Chroot command parsing (real script via patched early-exit) ──
 
 section "Chroot command parsing (patched script)"
 
@@ -204,7 +198,6 @@ assert_eq "default cmd count" "CHROOT_CMD_COUNT=2" "$(echo "$_out" | grep '^CHRO
 assert_eq "default cmd[0]" "CHROOT_CMD_0=/usr/bin/pacman" "$(echo "$_out" | grep '^CHROOT_CMD_0=')"
 assert_eq "default cmd[1]" "CHROOT_CMD_1=-Syu" "$(echo "$_out" | grep '^CHROOT_CMD_1=')"
 
-# ── Word splitting limitation: args with spaces ────────────
 
 section "Word splitting limitation (space in args)"
 
@@ -238,7 +231,6 @@ assert_eq "word split: arg[3]" "CHROOT_CMD_3=driver" "$(echo "$_out" | grep '^CH
 
 rm -f "$_TEST_SCRIPT_WS"
 
-# ── CLI -- CHROOT_COMMAND priority over config CHROOT_COMMAND= ───────────
 
 section "CLI -- CHROOT_COMMAND priority over config CHROOT_COMMAND="
 
@@ -280,7 +272,6 @@ assert_contains "CLI priority: CHROOT_COMMAND loaded from config" "CHROOT_COMMAN
 
 rm -f "$_TEST_SCRIPT_CLI"
 
-# ── GEN_ID format validation ────────────────────────────────
 
 section "GEN_ID format validation"
 
@@ -309,7 +300,6 @@ assert_eq "partial GEN_ID invalid" "1" "$_rc"
 run_cmd _test_gen_id_regex "not-a-date"
 assert_eq "non-date GEN_ID invalid" "1" "$_rc"
 
-# ── Subvolume naming ────────────────────────────────────────
 
 section "Subvolume naming"
 
@@ -317,7 +307,6 @@ assert_eq "root subvol prefix" "root-20260404-120000" "root-20260404-120000"
 assert_eq "tagged root subvol" "root-20260404-120000-kde" "root-20260404-120000-kde"
 assert_eq "home subvol naming" "home-kde" "home-kde"
 
-# ── Cleanup trap logic ──────────────────────────────────────
 
 section "Cleanup trap logic"
 
@@ -338,13 +327,12 @@ _cleanup_would_rollback() {
     fi
 }
 
-assert_eq "success → no rollback" "NO_ROLLBACK" "$(_cleanup_would_rollback 0 1 0)"
-assert_eq "failure + snapshot created → rollback" "WOULD_ROLLBACK" "$(_cleanup_would_rollback 1 1 0)"
-assert_eq "failure + snapshot created + home → rollback + home" "WOULD_ROLLBACK
+assert_eq "success -> no rollback" "NO_ROLLBACK" "$(_cleanup_would_rollback 0 1 0)"
+assert_eq "failure + snapshot created -> rollback" "WOULD_ROLLBACK" "$(_cleanup_would_rollback 1 1 0)"
+assert_eq "failure + snapshot created + home -> rollback + home" "WOULD_ROLLBACK
 WOULD_DELETE_HOME" "$(_cleanup_would_rollback 1 1 1)"
-assert_eq "failure + snapshot NOT created → no rollback" "NO_ROLLBACK" "$(_cleanup_would_rollback 1 0 0)"
+assert_eq "failure + snapshot NOT created -> no rollback" "NO_ROLLBACK" "$(_cleanup_would_rollback 1 0 0)"
 
-# ── Dry-run output: verify the output block exists in the real script ──
 
 section "Dry-run output: verify output block in real script"
 
