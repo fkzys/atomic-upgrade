@@ -47,6 +47,8 @@ ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 LOCK_DIR="${_FAKE_LOCK}"
 
+require_root()        { return 0; }
+load_config()         { return 0; }
 acquire_lock()        { echo "ACQUIRE_LOCK"; }
 validate_config()     { return 0; }
 ensure_btrfs_mounted(){ echo "ENSURE_BTRFS"; return 0; }
@@ -80,19 +82,27 @@ mktemp() { echo "${_FAKE_LOCK}/rebuild-XXXXXX"; }
 
 MOCKS
 
-# Create patched test script
-_TEST_SCRIPT="${TESTDIR}/rebuild-uki-flow-test"
-
-sed \
-    -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e '/^validate_config || exit 1$/s/^/# /' \
-    -e '/^_src "\${LIBDIR}\/common.sh"$/r '"${TESTDIR}/rebuild-mocks.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT"
-
-chmod +x "$_TEST_SCRIPT"
+_MOCKS_FILE="${TESTDIR}/rebuild-mocks.txt"
 
 _run_rebuild() {
-    run_cmd bash "$_TEST_SCRIPT" "$@"
+    run_cmd env CONFIG_FILE="${TESTDIR}/test-empty.conf" PATH="${MOCK_BIN}:${PATH}" bash -c '
+        set -euo pipefail
+        source "$1"
+        source "$2"
+        shift 2
+        main "$@"
+    ' _ "$SCRIPT" "$_MOCKS_FILE" "$@"
+}
+
+_run_rebuild_stdin() {
+    local input="$1"; shift
+    run_cmd env INPUT_TEXT="$input" CONFIG_FILE="${TESTDIR}/test-empty.conf" PATH="${MOCK_BIN}:${PATH}" bash -c '
+        set -euo pipefail
+        source "$1"
+        source "$2"
+        shift 2
+        printf "%s\n" "$INPUT_TEXT" | main "$@"
+    ' _ "$SCRIPT" "$_MOCKS_FILE" "$@"
 }
 
 
@@ -120,7 +130,7 @@ section "Rebuild with existing UKI"
 touch "${_FAKE_ESP}/EFI/Linux/arch-${GEN_ID}.efi"
 
 # The script asks for confirmation; we simulate "y" response
-run_cmd bash -c "echo 'y' | bash '${_TEST_SCRIPT}' '${GEN_ID}'"
+_run_rebuild_stdin y "${GEN_ID}"
 assert_eq "rebuild with overwrite -> exit 0" "0" "$_rc"
 assert_contains "already exists" "already exists" "$_out"
 
@@ -129,7 +139,7 @@ section "Rebuild: user aborts overwrite"
 
 touch "${_FAKE_ESP}/EFI/Linux/arch-${GEN_ID}.efi"
 
-run_cmd bash -c "echo 'n' | bash '${_TEST_SCRIPT}' '${GEN_ID}'" || true
+_run_rebuild_stdin n "${GEN_ID}" || true
 assert_contains "aborted message" "Aborted" "$_out"
 
 
@@ -144,7 +154,7 @@ touch "${_FAKE_ESP}/EFI/Linux/arch-20250615-120000.efi"
 touch "${_FAKE_ESP}/EFI/Linux/arch-20250614-110000.efi"
 # No UKI for 20250613-100000-old
 
-run_cmd bash "$_TEST_SCRIPT" --list
+_run_rebuild --list
 assert_eq "list -> exit 0" "0" "$_rc"
 assert_contains "shows subvolumes" "Subvolumes" "$_out"
 assert_contains "UKI exists" "UKI exists" "$_out"
@@ -221,15 +231,7 @@ assert_contains "GEN_ID mentioned" "GEN_ID" "$_out"
 
 section "Unknown option behavior"
 
-# --bogus is treated as GEN_ID — real script checks EUID first
-# so we verify the behavior with a quick patched test
-_TEST_UO="${TESTDIR}/rebuild-unknown-test"
-sed -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e '/^validate_config || exit 1$/s/^/# /' \
-    "$SCRIPT" > "$_TEST_UO"
-chmod +x "$_TEST_UO"
-
-run_cmd bash "$_TEST_UO" --bogus
+_run_rebuild --bogus
 assert_eq "unknown option -> rc 1" "1" "$_rc"
 assert_contains "invalid GEN_ID error" "Invalid GEN_ID" "$_out"
 

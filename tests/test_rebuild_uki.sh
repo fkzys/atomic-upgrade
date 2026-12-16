@@ -16,9 +16,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_harness.sh"
 
 SCRIPT="${PROJECT_ROOT}/bin/atomic-rebuild-uki"
 
-# The script hardcodes /usr/lib/atomic, which doesn't exist in CI.
-# Point verify-lib to the actual common.sh in the project tree
-# so that the subsequent 'source' call succeeds.
+# Mock verify-lib so common.sh loads from the project tree in CI.
 make_mock verify-lib "echo '${PROJECT_ROOT}/lib/atomic/common.sh'; exit 0"
 
 
@@ -39,28 +37,17 @@ assert_eq "-V -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-rebuild-uki v" "$_out"
 
 
-section "GEN_ID validation (patched script)"
-
-# Create a patched copy that skips EUID and validate_config, then exits
-# right after GEN_ID validation so we can test the regex against the real script.
-_TEST_SCRIPT="${TESTDIR}/rebuild-uki-test"
-sed \
-    -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e 's/^validate_config || exit 1$/# validate_config || exit 1/' \
-    -e '/^UKI_PATH=.*GEN_ID.*efi"/a\
-# Early exit after GEN_ID validation\
-if [[ "${ATOMIC_EXIT_AFTER_VALIDATE:-}" == "1" ]]; then\
-    echo "VALIDATE_OK"\
-    echo "GEN_ID=${GEN_ID}"\
-    echo "SUBVOL=${SUBVOL}"\
-    echo "UKI_PATH=${UKI_PATH}"\
-    exit 0\
-fi' \
-    "$SCRIPT" > "$_TEST_SCRIPT"
-chmod +x "$_TEST_SCRIPT"
+section "GEN_ID validation (sourced script)"
 
 _run_rebuild() {
-    run_cmd env ATOMIC_EXIT_AFTER_VALIDATE=1 _ATOMIC_NO_INIT=1 bash "$_TEST_SCRIPT" "$@"
+    run_cmd bash -c '
+        source "$1"; shift
+        parse_rebuild_args "$@" || exit $?
+        echo "VALIDATE_OK"
+        echo "GEN_ID=${GEN_ID}"
+        echo "SUBVOL=${SUBVOL}"
+        echo "UKI_PATH=${UKI_PATH}"
+    ' _ "$SCRIPT" "$@"
 }
 
 # Valid GEN_IDs — should pass validation
@@ -111,7 +98,7 @@ _script_content=$(cat "$SCRIPT")
 
 assert_contains "has list_orphans function" 'list_orphans()' "$_script_content"
 assert_contains "has subvolume glob pattern" 'root-[0-9]*' "$_script_content"
-# Use grep for regex patterns (assert_contains does glob matching only)
+# Use grep for regex patterns; assert_contains does glob matching only
 grep -q 'arch-.*\.efi' "$SCRIPT" && ok "has UKI file pattern" || fail "has UKI file pattern"
 assert_contains "has UKI exists message" 'UKI exists' "$_script_content"
 assert_contains "has UKI missing message" 'UKI missing' "$_script_content"
@@ -148,25 +135,18 @@ make_mock umount "echo \"\$*\" >> '${_UMOUNT_LOG}'; exit 1"
 make_mock rmdir "echo \"\$*\" >> '${_RMDIR_LOG}'; exit 0"
 make_mock mountpoint "exit 0"
 
-_TEST_SCRIPT="${TESTDIR}/test-cleanup"
-cat > "$_TEST_SCRIPT" << 'EOF'
-#!/bin/bash
-set -euo pipefail
-MOUNT_DIR="/tmp/fake-mount-dir"
-BTRFS_MOUNT="/run/atomic/temp_btrfs"
-LOCK_FD=""
-EOF
+_run_cleanup() {
+    run_cmd env PATH="${MOCK_BIN}:${PATH}" bash -c '
+        source "$1"
+        MOUNT_DIR="/tmp/fake-mount-dir"
+        BTRFS_MOUNT="/run/atomic/temp_btrfs"
+        LOCK_FD=""
+        cleanup_rebuild
+    ' _ "$SCRIPT"
+}
 
-# Append the actual cleanup function from the real script
-sed -n '/^cleanup_rebuild()/,/^}/p' "$SCRIPT" >> "$_TEST_SCRIPT"
+_run_cleanup
 
-cat >> "$_TEST_SCRIPT" << 'EOF'
-trap cleanup_rebuild EXIT
-exit 0
-EOF
-chmod +x "$_TEST_SCRIPT"
-
-PATH="${MOCK_BIN}:${PATH}" bash "$_TEST_SCRIPT" 2>/dev/null || true
 
 if [[ -f "$_UMOUNT_LOG" ]]; then
     ok "cleanup calls umount (fail path)"
@@ -186,7 +166,7 @@ rm -f "$_RMDIR_LOG" "$_UMOUNT_LOG"
 make_mock umount "echo \"\$*\" >> '${_UMOUNT_LOG}'; exit 0"
 make_mock rmdir "echo \"\$*\" >> '${_RMDIR_LOG}'; exit 0"
 
-PATH="${MOCK_BIN}:${PATH}" bash "$_TEST_SCRIPT" 2>/dev/null || true
+_run_cleanup
 
 if [[ -f "$_UMOUNT_LOG" ]]; then
     ok "cleanup calls umount (success path)"

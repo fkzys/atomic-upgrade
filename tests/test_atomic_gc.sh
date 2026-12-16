@@ -44,15 +44,10 @@ assert_eq "unknown option -> rc 1" "1" "$_rc"
 assert_contains "unknown option error" "Unknown option" "$_out"
 
 
-section "Patched script: setup"
+section "Sourced script: setup"
 
-# Create a patched copy that:
-# - Skips EUID check
-# - Skips validate_config
-# - Replaces real functions with mocks (inserted after common.sh sourcing)
-_TEST_SCRIPT="${TESTDIR}/atomic-gc-test"
-
-# Create fake ESP and BTRFS_MOUNT so rm validation passes
+# Mocks are sourced after the real script and override root/config checks.
+# Fake ESP and BTRFS_MOUNT make rm validation pass.
 _FAKE_ESP="${TESTDIR}/fake_esp"
 _FAKE_BTRFS="${TESTDIR}/fake_btrfs"
 mkdir -p "${_FAKE_ESP}/EFI/Linux" "${_FAKE_BTRFS}"
@@ -66,14 +61,17 @@ mkdir -p "${_FAKE_BTRFS}/root-20250615-120000"
 touch "${_FAKE_ESP}/EFI/Linux/arch-20250615-120000-kde.efi"
 mkdir -p "${_FAKE_BTRFS}/root-20250615-120000-kde"
 
-# Build the patch content to inject after common.sh is sourced
-cat > "${TESTDIR}/gc-mocks.txt" << PATCH
+# Build mock overrides sourced after the real script
+cat > "${TESTDIR}/gc-mocks.txt" << MOCKS
 
-# Injected test mocks
+# Test mocks
 # Override paths for test environment
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 
+require_root()        { return 0; }
+load_config()         { return 0; }
+validate_config()     { return 0; }
 acquire_lock()        { echo "ACQUIRE_LOCK"; }
 ensure_btrfs_mounted(){ echo "ENSURE_BTRFS"; return 0; }
 get_current_subvol()  { echo "root-20250605-120000"; }
@@ -95,19 +93,23 @@ garbage_collect() {
     return 0
 }
 
-PATCH
+MOCKS
 
-# Patch: skip EUID/validate_config, inject mocks after common.sh
-sed \
-    -e 's/\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e '/^validate_config || exit 1$/s/^/# /' \
-    -e '/^_src "\${LIBDIR}\/common.sh"$/r '"${TESTDIR}/gc-mocks.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT"
+_MOCKS_FILE="${TESTDIR}/gc-mocks.txt"
 
-chmod +x "$_TEST_SCRIPT"
+_run_sourced() {
+    local mocks="$1"; shift
+    run_cmd env CONFIG_FILE="${TESTDIR}/test-empty.conf" PATH="${MOCK_BIN}:${PATH}" bash -c '
+        set -euo pipefail
+        source "$1"
+        source "$2"
+        shift 2
+        main "$@"
+    ' _ "$SCRIPT" "$mocks" "$@"
+}
 
 _run_gc() {
-    run_cmd bash "$_TEST_SCRIPT" "$@"
+    _run_sourced "$_MOCKS_FILE" "$@"
 }
 
 
@@ -223,12 +225,15 @@ assert_contains "gc dry flag" "dry=1" "$_out"
 
 section "list command: empty generations"
 
-# Patch a separate copy to return empty list
-cat > "${TESTDIR}/gc-mocks-empty.txt" << PATCH
+# Mocks returning an empty generation list
+cat > "${TESTDIR}/gc-mocks-empty.txt" << MOCKS
 
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 
+require_root()        { return 0; }
+load_config()         { return 0; }
+validate_config()     { return 0; }
 acquire_lock()        { echo "ACQUIRE_LOCK"; }
 ensure_btrfs_mounted(){ echo "ENSURE_BTRFS"; return 0; }
 get_current_subvol()  { echo ""; }
@@ -240,30 +245,24 @@ delete_generation() { return 0; }
 warn_orphan_homes() { return 0; }
 garbage_collect() { return 0; }
 
-PATCH
+MOCKS
 
-_TEST_SCRIPT_EMPTY="${TESTDIR}/atomic-gc-empty-test"
-sed \
-    -e 's/\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e '/^validate_config || exit 1$/s/^/# /' \
-    -e '/^_src "\${LIBDIR}\/common.sh"$/r '"${TESTDIR}/gc-mocks-empty.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT_EMPTY"
-
-chmod +x "$_TEST_SCRIPT_EMPTY"
-
-run_cmd bash "$_TEST_SCRIPT_EMPTY" list
+_run_sourced "${TESTDIR}/gc-mocks-empty.txt" list
 assert_eq "empty list -> exit 0" "0" "$_rc"
 assert_contains "no generations message" "No generations found" "$_out"
 
 
 section "list command: current marking"
 
-# Patch with known current
-cat > "${TESTDIR}/gc-mocks-current.txt" << PATCH
+# Mocks with a known current subvolume
+cat > "${TESTDIR}/gc-mocks-current.txt" << MOCKS
 
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 
+require_root()        { return 0; }
+load_config()         { return 0; }
+validate_config()     { return 0; }
 acquire_lock()        { :; }
 ensure_btrfs_mounted(){ return 0; }
 get_current_subvol()  { echo "root-20250603-080000"; }
@@ -276,18 +275,9 @@ delete_generation() { return 0; }
 warn_orphan_homes() { return 0; }
 garbage_collect() { return 0; }
 
-PATCH
+MOCKS
 
-_TEST_SCRIPT_CUR="${TESTDIR}/atomic-gc-cur-test"
-sed \
-    -e 's/\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e '/^validate_config || exit 1$/s/^/# /' \
-    -e '/^_src "\${LIBDIR}\/common.sh"$/r '"${TESTDIR}/gc-mocks-current.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT_CUR"
-
-chmod +x "$_TEST_SCRIPT_CUR"
-
-run_cmd bash "$_TEST_SCRIPT_CUR" list
+_run_sourced "${TESTDIR}/gc-mocks-current.txt" list
 assert_eq "list with current -> exit 0" "0" "$_rc"
 assert_contains "third is current" "* 20250603-080000  (current)" "$_out"
 assert_not_contains "first not current" "* 20250605-120000" "$_out"
@@ -375,11 +365,14 @@ assert_contains "not protected message" "not protected" "$_out"
 section "list shows markers"
 
 # Create test script with protected and active generations
-cat > "${TESTDIR}/gc-mocks-markers.txt" << PATCH
+cat > "${TESTDIR}/gc-mocks-markers.txt" << MOCKS
 
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 
+require_root()        { return 0; }
+load_config()         { return 0; }
+validate_config()     { return 0; }
 acquire_lock()        { :; }
 ensure_btrfs_mounted(){ return 0; }
 get_current_subvol()  { echo "root-20250605-120000"; }
@@ -392,21 +385,13 @@ delete_generation() { return 0; }
 warn_orphan_homes() { return 0; }
 garbage_collect() { return 0; }
 
-PATCH
-
-_TEST_SCRIPT_MARKERS="${TESTDIR}/atomic-gc-markers-test"
-sed \
-    -e 's/\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e '/^validate_config || exit 1$/s/^/# /' \
-    -e '/^_src "${LIBDIR}\/common.sh"$/r '"${TESTDIR}/gc-mocks-markers.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT_MARKERS"
-chmod +x "$_TEST_SCRIPT_MARKERS"
+MOCKS
 
 # Add markers
 touch "${_FAKE_ESP}/EFI/Linux/0-active-arch-20250604-100000.efi"
 touch "${_FAKE_ESP}/EFI/Linux/arch-20250603-080000.efi.protected"
 
-run_cmd bash "$_TEST_SCRIPT_MARKERS" list
+_run_sourced "${TESTDIR}/gc-mocks-markers.txt" list
 assert_eq "list with markers -> exit 0" "0" "$_rc"
 assert_contains "shows active marker" "(active)" "$_out"
 assert_contains "shows protected marker" "(protected)" "$_out"

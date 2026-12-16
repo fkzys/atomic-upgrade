@@ -11,11 +11,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-set -euo pipefail
-
-readonly LIBDIR="/usr/lib/atomic"
+_script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
+_script_dir=$(cd -- "$(dirname -- "$_script_path")" && pwd)
+readonly LIBDIR="${_script_dir%/bin}/lib/atomic"
 _src() { local p; p=$(verify-lib "$1" "$LIBDIR/") && source "$p" || exit 1; }
 
+_ATOMIC_NO_INIT=1
 _src "${LIBDIR}/common.sh"
 
 show_help() {
@@ -36,11 +37,14 @@ Examples:
 GEN_ID is the timestamp part (e.g. 20250208-134725).
 The subvolume root-<GEN_ID> must exist.
 EOF
-    exit 0
+}
+
+require_root() {
+    [[ $EUID -eq 0 ]] || { echo "ERROR: Must run as root" >&2; return 1; }
 }
 
 list_orphans() {
-    ensure_btrfs_mounted || exit 1
+    ensure_btrfs_mounted || return 1
 
     echo "Subvolumes -> UKI status:"
     echo ""
@@ -72,43 +76,20 @@ list_orphans() {
     fi
 }
 
-case "${1:-}" in
-    -h|--help) show_help ;;
-    -V|--version) echo "atomic-rebuild-uki v${VERSION}"; exit 0 ;;
-esac
-
-[[ $EUID -eq 0 ]] || { echo "ERROR: Must run as root" >&2; exit 1; }
-
-case "${1:-}" in
-    --list|-l)
-        validate_config || exit 1
-        list_orphans
-        exit 0
-        ;;
-esac
-
-GEN_ID="${1:?Usage: atomic-rebuild-uki <GEN_ID>}"
-
-if ! [[ "$GEN_ID" =~ ^[0-9]{8}-[0-9]{6}(-[a-zA-Z0-9_-]+)?$ ]]; then
-    echo "ERROR: Invalid GEN_ID format: $GEN_ID (expected YYYYMMDD-HHMMSS[-tag])" >&2
-    exit 1
-fi
-
-SUBVOL="root-${GEN_ID}"
-UKI_PATH="${ESP}/EFI/Linux/arch-${GEN_ID}.efi"
-
-validate_config || exit 1
-
-if [[ -f "$UKI_PATH" ]]; then
-    echo "UKI already exists: $UKI_PATH"
-    read -rp "Overwrite? [y/N] " answer
-    case "$answer" in
-        [Yy]*) ;;
-        *) echo "Aborted."; exit 1 ;;
-    esac
-fi
-
-acquire_lock
+parse_rebuild_args() {
+    local arg="${1:-}"
+    if [[ -z "$arg" ]]; then
+        echo "Usage: atomic-rebuild-uki <GEN_ID>" >&2
+        return 1
+    fi
+    if ! [[ "$arg" =~ ^[0-9]{8}-[0-9]{6}(-[a-zA-Z0-9_-]+)?$ ]]; then
+        echo "ERROR: Invalid GEN_ID format: $arg (expected YYYYMMDD-HHMMSS[-tag])" >&2
+        return 1
+    fi
+    GEN_ID="$arg"
+    SUBVOL="root-${GEN_ID}"
+    UKI_PATH="${ESP}/EFI/Linux/arch-${GEN_ID}.efi"
+}
 
 cleanup_rebuild() {
     set +e
@@ -120,34 +101,79 @@ cleanup_rebuild() {
     mountpoint -q "$BTRFS_MOUNT" 2>/dev/null && umount "$BTRFS_MOUNT"
     [[ -n "${LOCK_FD:-}" ]] && exec {LOCK_FD}>&-
 }
-trap cleanup_rebuild EXIT
 
-ensure_btrfs_mounted
+run_rebuild() {
+    local answer root_device uki_result
 
-echo ":: Checking subvolume..."
-validate_subvolume "$SUBVOL" || {
-    echo "ERROR: Subvolume not found: $SUBVOL" >&2
-    echo "Run: atomic-rebuild-uki --list" >&2
-    exit 1
+    validate_config || return 1
+
+    if [[ -f "$UKI_PATH" ]]; then
+        echo "UKI already exists: $UKI_PATH"
+        read -rp "Overwrite? [y/N] " answer
+        case "$answer" in
+            [Yy]*) ;;
+            *) echo "Aborted."; return 1 ;;
+        esac
+    fi
+
+    acquire_lock
+
+    trap cleanup_rebuild EXIT
+
+    ensure_btrfs_mounted
+
+    echo ":: Checking subvolume..."
+    validate_subvolume "$SUBVOL" || {
+        echo "ERROR: Subvolume not found: $SUBVOL" >&2
+        echo "Run: atomic-rebuild-uki --list" >&2
+        return 1
+    }
+
+    MOUNT_DIR=$(mktemp -d "${LOCK_DIR:-/run/atomic}/rebuild-XXXXXX")
+    root_device=$(get_root_device) || { echo "ERROR: Cannot detect root device" >&2; return 1; }
+
+    echo ":: Mounting ${SUBVOL}..."
+    mount -o subvol="/${SUBVOL}",ro "$root_device" "$MOUNT_DIR" || {
+        echo "ERROR: Failed to mount subvolume" >&2
+        return 1
+    }
+
+    echo ":: Building UKI..."
+    uki_result=$(build_uki "$GEN_ID" "$MOUNT_DIR" "$SUBVOL") || return 1
+
+    sign_uki "$uki_result" || return 1
+
+    echo ":: Unmounting..."
+    umount "$MOUNT_DIR"
+    rmdir "$MOUNT_DIR"
+    MOUNT_DIR=""
+
+    echo "Done: ${uki_result}"
 }
 
-MOUNT_DIR=$(mktemp -d "${LOCK_DIR:-/run/atomic}/rebuild-XXXXXX")
-ROOT_DEVICE=$(get_root_device) || { echo "ERROR: Cannot detect root device" >&2; exit 1; }
+main() {
+    case "${1:-}" in
+        -h|--help) show_help; return 0 ;;
+        -V|--version) echo "atomic-rebuild-uki v${VERSION}"; return 0 ;;
+    esac
 
-echo ":: Mounting ${SUBVOL}..."
-mount -o subvol="/${SUBVOL}",ro "$ROOT_DEVICE" "$MOUNT_DIR" || {
-    echo "ERROR: Failed to mount subvolume" >&2
-    exit 1
+    load_config || return 1
+    require_root || return 1
+
+    case "${1:-}" in
+        --list|-l)
+            validate_config || return 1
+            list_orphans
+            return $?
+            ;;
+    esac
+
+    parse_rebuild_args "$@" || return 1
+    run_rebuild
 }
 
-echo ":: Building UKI..."
-UKI_RESULT=$(build_uki "$GEN_ID" "$MOUNT_DIR" "$SUBVOL") || exit 1
-
-sign_uki "$UKI_RESULT" || { exit 1; }
-
-echo ":: Unmounting..."
-umount "$MOUNT_DIR"
-rmdir "$MOUNT_DIR"
-MOUNT_DIR=""
-
-echo "Done: ${UKI_RESULT}"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    set -euo pipefail
+    main "$@"
+    exit $?
+fi
