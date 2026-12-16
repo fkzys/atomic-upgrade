@@ -76,6 +76,18 @@ run_cmd bash "$SCRIPT" --version
 assert_eq "--version -> exit 0" "0" "$_rc"
 
 
+
+section "Root requirement (real script)"
+
+if [[ $EUID -ne 0 ]]; then
+    run_cmd env _ATOMIC_NO_INIT=1 bash "$SCRIPT"
+    assert_eq "non-root -> exit 1" "1" "$_rc"
+    assert_contains "non-root error" "Must run as root" "$_out"
+else
+    ok "root requirement skipped: running as root"
+fi
+
+
 section "Argument parsing: error cases (real script)"
 
 run_upgrade --unknown

@@ -11,9 +11,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-_script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
-_script_dir=$(cd -- "$(dirname -- "$_script_path")" && pwd)
-readonly LIBDIR="${_script_dir%/bin}/lib/atomic"
+readonly LIBDIR="/usr/lib/atomic"
 _src() { local p; p=$(verify-lib "$1" "$LIBDIR/") && source "$p" || exit 1; }
 
 _ATOMIC_NO_INIT=1
@@ -120,7 +118,7 @@ run_rebuild() {
 
     trap cleanup_rebuild EXIT
 
-    ensure_btrfs_mounted
+    ensure_btrfs_mounted || return 1
 
     echo ":: Checking subvolume..."
     validate_subvolume "$SUBVOL" || {
@@ -157,12 +155,13 @@ main() {
         -V|--version) echo "atomic-rebuild-uki v${VERSION}"; return 0 ;;
     esac
 
-    load_config || return 1
     require_root || return 1
+    load_config || return 1
 
     case "${1:-}" in
         --list|-l)
             validate_config || return 1
+            trap cleanup_rebuild EXIT
             list_orphans
             return $?
             ;;

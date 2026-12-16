@@ -37,6 +37,18 @@ assert_eq "-V -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-rebuild-uki v" "$_out"
 
 
+
+section "Root requirement (real script)"
+
+if [[ $EUID -ne 0 ]]; then
+    run_cmd env _ATOMIC_NO_INIT=1 bash "$SCRIPT" 20250208-134725
+    assert_eq "non-root -> exit 1" "1" "$_rc"
+    assert_contains "non-root error" "Must run as root" "$_out"
+else
+    ok "root requirement skipped: running as root"
+fi
+
+
 section "GEN_ID validation (sourced script)"
 
 _run_rebuild() {

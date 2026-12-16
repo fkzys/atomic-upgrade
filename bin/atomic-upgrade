@@ -12,9 +12,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-_script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
-_script_dir=$(cd -- "$(dirname -- "$_script_path")" && pwd)
-readonly LIBDIR="${_script_dir%/bin}/lib/atomic"
+readonly LIBDIR="/usr/lib/atomic"
 _src() {
     local p; p=$(verify-lib "$1" "$LIBDIR/") && source "$p" || exit 1
 }
@@ -23,7 +21,7 @@ _src() {
 _ATOMIC_NO_INIT=1
 _src "${LIBDIR}/common.sh"
 
-BOOT_DIR="/boot"
+BOOT_DIR="${BOOT_DIR:-/boot}"
 
 show_help() {
     cat << EOF
@@ -68,7 +66,7 @@ parse_args() {
     SEPARATE_HOME=0
     COPY_FILES=""
     CHROOT_CMD=()
-    _tmp_array=""
+    local _tmp_array _cfg_py
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -116,7 +114,6 @@ parse_args() {
         [[ -z "${CHROOT_COMMAND:-}" ]] && CHROOT_COMMAND="/usr/bin/pacman -Syu"
         CHROOT_CMD=()
         # Capture null-delimited output via temp file to reliably detect failures.
-        # Use _ATOMIC_LIB_DIR if available from common.sh, else fall back to LIBDIR.
         _tmp_array=$(mktemp)
         _cfg_py="${_ATOMIC_LIB_DIR:-${LIBDIR}}/config.py"
         if CONFIG_FILE="${CONFIG_FILE:-/etc/atomic.conf}" python3 "${_cfg_py}" array CHROOT_COMMAND > "$_tmp_array" 2>/dev/null; then
@@ -173,7 +170,6 @@ cleanup() {
 
     mountpoint -q "$BTRFS_MOUNT" 2>/dev/null && umount "$BTRFS_MOUNT"
     [[ -n "${LOCK_FD:-}" ]] && exec {LOCK_FD}>&- 2>/dev/null
-    [[ -n "${_tmp_array:-}" ]] && rm -f "$_tmp_array" 2>/dev/null
 
     return $exit_code
 }

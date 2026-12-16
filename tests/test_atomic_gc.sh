@@ -37,6 +37,18 @@ assert_eq "-V -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-gc v" "$_out"
 
 
+
+section "Root requirement (real script)"
+
+if [[ $EUID -ne 0 ]]; then
+    run_cmd env CONFIG_FILE="${TESTDIR}/test-empty.conf" bash "$SCRIPT" gc
+    assert_eq "non-root -> exit 1" "1" "$_rc"
+    assert_contains "non-root error" "Must run as root" "$_out"
+else
+    ok "root requirement skipped: running as root"
+fi
+
+
 section "Unknown option handling"
 
 run_cmd bash "$SCRIPT" --bogus-flag

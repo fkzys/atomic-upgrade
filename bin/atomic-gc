@@ -8,9 +8,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-_script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
-_script_dir=$(cd -- "$(dirname -- "$_script_path")" && pwd)
-readonly LIBDIR="${_script_dir%/bin}/lib/atomic"
+readonly LIBDIR="/usr/lib/atomic"
 _src() { local p; p=$(verify-lib "$1" "$LIBDIR/") && source "$p" || exit 1; }
 
 _ATOMIC_NO_INIT=1
