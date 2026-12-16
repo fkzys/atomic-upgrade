@@ -3,6 +3,7 @@
 [![CI](https://github.com/fkzys/atomic-upgrade/actions/workflows/ci.yml/badge.svg)](https://github.com/fkzys/atomic-upgrade/actions/workflows/ci.yml)
 ![License](https://img.shields.io/github/license/fkzys/atomic-upgrade)
 [![Spec](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/fkzys/specs/refs/heads/main/version.json&maxAge=300)](https://github.com/fkzys/specs)
+[![Coverage:bash](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/fkzys/atomic-upgrade/badges/bash-coverage.json&label=Coverage%3A%20bash&maxAge=300)](https://github.com/fkzys/atomic-upgrade/actions/workflows/ci.yml)
 
 Atomic system upgrades for Arch Linux on Btrfs + UKI + optional Secure Boot.
 
