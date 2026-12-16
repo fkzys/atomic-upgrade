@@ -66,7 +66,7 @@ parse_args() {
     SEPARATE_HOME=0
     COPY_FILES=""
     CHROOT_CMD=()
-    local _tmp_array _cfg_py
+    local _cfg_py _cfg_pid
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -113,20 +113,16 @@ parse_args() {
     if [[ ${#CHROOT_CMD[@]} -eq 0 ]]; then
         [[ -z "${CHROOT_COMMAND:-}" ]] && CHROOT_COMMAND="/usr/bin/pacman -Syu"
         CHROOT_CMD=()
-        # Capture null-delimited output via temp file to reliably detect failures.
-        _tmp_array=$(mktemp)
-        trap 'rm -f "${_tmp_array:-}"' RETURN
+        # mapfile masks config.py exit status; wait on the process substitution PID.
         _cfg_py="${_ATOMIC_LIB_DIR:-${LIBDIR}}/config.py"
-        if CONFIG_FILE="${CONFIG_FILE:-/etc/atomic.conf}" python3 "${_cfg_py}" array CHROOT_COMMAND > "$_tmp_array" 2>/dev/null; then
-            while IFS= read -r -d '' token; do
-                CHROOT_CMD+=("$token")
-            done < "$_tmp_array"
-        else
+        mapfile -d '' -t CHROOT_CMD < <(
+            CONFIG_FILE="${CONFIG_FILE:-/etc/atomic.conf}" python3 "${_cfg_py}" array CHROOT_COMMAND 2>/dev/null
+        )
+        _cfg_pid=$!
+        if ! wait "$_cfg_pid"; then
+            CHROOT_CMD=()
             echo "WARN: config.py failed, falling back to word-split" >&2
         fi
-        rm -f "$_tmp_array"
-        _tmp_array=""
-        trap - RETURN
 
         if [[ ${#CHROOT_CMD[@]} -eq 0 ]]; then
             read -ra CHROOT_CMD <<< "$CHROOT_COMMAND"
