@@ -239,10 +239,14 @@ main() {
     esac
 
     parse_args "$@" || return 1
-    load_config || return 1
 
     if [[ "$COMMAND" != "list" ]]; then
         require_root || return 1
+    fi
+
+    load_config || return 1
+
+    if [[ "$COMMAND" != "list" ]]; then
         validate_config || return 1
     fi
 

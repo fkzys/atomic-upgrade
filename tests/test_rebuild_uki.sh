@@ -37,7 +37,6 @@ assert_eq "-V -> exit 0" "0" "$_rc"
 assert_contains "version output" "atomic-rebuild-uki v" "$_out"
 
 
-
 section "Root requirement (real script)"
 
 if [[ $EUID -ne 0 ]]; then

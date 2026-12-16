@@ -21,7 +21,7 @@ _src() {
 _ATOMIC_NO_INIT=1
 _src "${LIBDIR}/common.sh"
 
-BOOT_DIR="${BOOT_DIR:-/boot}"
+BOOT_DIR="/boot"
 
 show_help() {
     cat << EOF
@@ -115,6 +115,7 @@ parse_args() {
         CHROOT_CMD=()
         # Capture null-delimited output via temp file to reliably detect failures.
         _tmp_array=$(mktemp)
+        trap 'rm -f "${_tmp_array:-}"' RETURN
         _cfg_py="${_ATOMIC_LIB_DIR:-${LIBDIR}}/config.py"
         if CONFIG_FILE="${CONFIG_FILE:-/etc/atomic.conf}" python3 "${_cfg_py}" array CHROOT_COMMAND > "$_tmp_array" 2>/dev/null; then
             while IFS= read -r -d '' token; do
@@ -125,6 +126,7 @@ parse_args() {
         fi
         rm -f "$_tmp_array"
         _tmp_array=""
+        trap - RETURN
 
         if [[ ${#CHROOT_CMD[@]} -eq 0 ]]; then
             read -ra CHROOT_CMD <<< "$CHROOT_COMMAND"

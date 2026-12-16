@@ -76,7 +76,6 @@ run_cmd bash "$SCRIPT" --version
 assert_eq "--version -> exit 0" "0" "$_rc"
 
 
-
 section "Root requirement (real script)"
 
 if [[ $EUID -ne 0 ]]; then
