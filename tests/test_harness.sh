@@ -157,6 +157,7 @@ mock_clear_log() {
 
 TESTDIR=$(mktemp -d)
 trap 'rm -rf "$TESTDIR"' EXIT
+: > "${TESTDIR}/test-empty.conf"
 
 # Create mock bin directory — prepended to PATH so mocks override real cmds
 MOCK_BIN="${TESTDIR}/mock_bin"

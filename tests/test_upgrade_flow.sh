@@ -23,6 +23,7 @@ make_mock verify-lib "echo '${PROJECT_ROOT}/lib/atomic/common.sh'; exit 0"
 _FAKE_ESP="${TESTDIR}/fake_esp"
 _FAKE_BTRFS="${TESTDIR}/fake_btrfs"
 _FAKE_NEWROOT="${TESTDIR}/newroot"
+_FAKE_BOOT="${TESTDIR}/boot"
 
 mkdir -p "${_FAKE_ESP}/EFI/Linux"
 mkdir -p "${_FAKE_BTRFS}/root-current"
@@ -30,22 +31,15 @@ mkdir -p "${_FAKE_BTRFS}"
 mkdir -p "${_FAKE_NEWROOT}"
 
 # Create boot mock dir — files used for -f checks in the script
-mkdir -p /tmp/atomic-test-boot
-touch /tmp/atomic-test-boot/vmlinuz-linux
-touch /tmp/atomic-test-boot/initramfs-linux.img
-
-# Create fake module directory for snapshot consistency check
-_FAKE_MODULES="/tmp/atomic-test-modules"
-mkdir -p "${_FAKE_MODULES}/6.14.0-arch1-1"
-echo "linux" > "${_FAKE_MODULES}/6.14.0-arch1-1/pkgbase"
+mkdir -p "${_FAKE_BOOT}"
+touch "${_FAKE_BOOT}/vmlinuz-linux"
+touch "${_FAKE_BOOT}/initramfs-linux.img"
 
 # Prepare NEW_ROOT with fake modules, boot, etc for snapshot verification
-_FAKE_NEWROOT="${TESTDIR}/newroot"
-mkdir -p "${_FAKE_NEWROOT}"
 mkdir -p "${_FAKE_NEWROOT}/usr/lib/modules/6.14.0-arch1-1"
 echo "linux" > "${_FAKE_NEWROOT}/usr/lib/modules/6.14.0-arch1-1/pkgbase"
 mkdir -p "${_FAKE_NEWROOT}/boot"
-cp /tmp/atomic-test-boot/* "${_FAKE_NEWROOT}/boot/"
+cp "${_FAKE_BOOT}"/* "${_FAKE_NEWROOT}/boot/"
 mkdir -p "${_FAKE_NEWROOT}/etc"
 mkdir -p "${_FAKE_NEWROOT}/efi"
 
@@ -56,6 +50,9 @@ cat > "${TESTDIR}/upgrade-flow-mocks.txt" << MOCKS
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 NEW_ROOT="${_FAKE_NEWROOT}"
+BOOT_DIR="${_FAKE_BOOT}"
+
+require_root() { return 0; }
 
 date() {
     if [[ "\${1:-}" == "+%Y%m%d-%H%M%S" ]]; then
@@ -124,34 +121,27 @@ garbage_collect() { return 0; }
 }
 MOCKS
 
-# Create the patched test script
-_TEST_SCRIPT="${TESTDIR}/atomic-upgrade-flow-test"
+_MOCKS_FILE="${TESTDIR}/upgrade-flow-mocks.txt"
 
-# Create real-looking boot files so the script's -f checks pass
-mkdir -p /tmp/atomic-test-boot
-touch /tmp/atomic-test-boot/vmlinuz-linux
-touch /tmp/atomic-test-boot/initramfs-linux.img
-
-# Patch: skip EUID, inject mocks, override /boot to test dir
-sed \
-    -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e 's|"/boot/|"/tmp/atomic-test-boot/|g' \
-    -e '/^_src "\${LIBDIR}\/common.sh"$/r '"${TESTDIR}/upgrade-flow-mocks.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT"
-
-chmod +x "$_TEST_SCRIPT"
+_run_sourced() {
+    local mocks="$1"; shift
+    run_cmd env \
+        CHROOT_RC="${CHROOT_RC:-0}" \
+        CONFIG_FILE="${TESTDIR}/test-empty.conf" \
+        PATH="${MOCK_BIN}:${PATH}" \
+        bash -c '
+            set -euo pipefail
+            source "$1"
+            source "$2"
+            shift 2
+            main "$@"
+        ' _ "$SCRIPT" "$mocks" "$@"
+}
 
 _run_upgrade() {
     # Clean previous UKI files
     rm -f "${_FAKE_ESP}/EFI/Linux/arch-"*.efi 2>/dev/null || true
-
-    run_cmd env \
-        _TEST_ESP="$_FAKE_ESP" \
-        _TEST_BTRFS="$_FAKE_BTRFS" \
-        _TEST_NEWROOT="$_FAKE_NEWROOT" \
-        CHROOT_RC=0 \
-        PATH="${MOCK_BIN}:${PATH}" \
-        bash "$_TEST_SCRIPT" "$@"
+    _run_sourced "$_MOCKS_FILE" "$@"
 }
 
 
@@ -230,14 +220,7 @@ assert_contains "custom command shown" "pacman -S vim" "$_out"
 
 section "Error: chroot command failure"
 
-run_cmd env \
-    _TEST_ESP="$_FAKE_ESP" \
-    _TEST_BTRFS="$_FAKE_BTRFS" \
-    _TEST_NEWROOT="$_FAKE_NEWROOT" \
-    CHROOT_RC=1 \
-    PATH="${MOCK_BIN}:${PATH}" \
-    bash "$_TEST_SCRIPT"
-
+CHROOT_RC=1 _run_upgrade
 assert_eq "chroot fail -> exit 1" "1" "$_rc"
 assert_contains "error message" "Command failed" "$_out"
 assert_contains "cleaning up" "Cleaning up" "$_out"
@@ -247,26 +230,26 @@ assert_contains "removing snapshot" "Removing failed snapshot" "$_out"
 section "Error: kernel not found"
 
 # Temporarily remove boot mock
-rm -f /tmp/atomic-test-boot/vmlinuz-linux
+rm -f "${_FAKE_BOOT}/vmlinuz-linux"
 
 _run_upgrade
 assert_eq "missing kernel -> exit 1" "1" "$_rc"
 assert_contains "kernel error" "No kernel" "$_out"
 
 # Restore
-touch /tmp/atomic-test-boot/vmlinuz-linux
+touch "${_FAKE_BOOT}/vmlinuz-linux"
 
 
 section "Error: initramfs not found"
 
-rm -f /tmp/atomic-test-boot/initramfs-linux.img
+rm -f "${_FAKE_BOOT}/initramfs-linux.img"
 
 _run_upgrade
 assert_eq "missing initramfs -> exit 1" "1" "$_rc"
 assert_contains "initramfs error" "No initramfs" "$_out"
 
 # Restore
-touch /tmp/atomic-test-boot/initramfs-linux.img
+touch "${_FAKE_BOOT}/initramfs-linux.img"
 
 
 section "Cleanup trap: structure verification"
@@ -288,12 +271,15 @@ assert_contains "rollback condition: SNAPSHOT_CREATED" 'SNAPSHOT_CREATED' "$_scr
 
 section "fstab home update warning"
 
-# Patch update_fstab_home to fail
+# Mock update_fstab_home failure
 cat > "${TESTDIR}/upgrade-flow-mocks-fstab-fail.txt" << MOCKS
 
 ESP="${_FAKE_ESP}"
 BTRFS_MOUNT="${_FAKE_BTRFS}"
 NEW_ROOT="${_FAKE_NEWROOT}"
+BOOT_DIR="${_FAKE_BOOT}"
+
+require_root() { return 0; }
 
 date() {
     if [[ "\${1:-}" == "+%Y%m%d-%H%M%S" ]]; then
@@ -348,22 +334,7 @@ rm -rf "${_FAKE_BTRFS}/home-fstab" 2>/dev/null || true
 mkdir -p "${_FAKE_NEWROOT}/usr/lib/modules/6.14.0-arch1-1"
 echo "linux" > "${_FAKE_NEWROOT}/usr/lib/modules/6.14.0-arch1-1/pkgbase"
 
-_TEST_SCRIPT_FSTAB="${TESTDIR}/atomic-upgrade-fstab-test"
-sed \
-    -e 's/^\(\[\[ \$EUID -eq 0 \]\]\)/# \1/' \
-    -e 's|"/boot/|"/tmp/atomic-test-boot/|g' \
-    -e '/^_src "\${LIBDIR}\/common.sh"$/r '"${TESTDIR}/upgrade-flow-mocks-fstab-fail.txt"'' \
-    "$SCRIPT" > "$_TEST_SCRIPT_FSTAB"
-
-chmod +x "$_TEST_SCRIPT_FSTAB"
-
-run_cmd env \
-    _TEST_ESP="$_FAKE_ESP" \
-    _TEST_BTRFS="$_FAKE_BTRFS" \
-    _TEST_NEWROOT="$_FAKE_NEWROOT" \
-    PATH="${MOCK_BIN}:${PATH}" \
-    bash "$_TEST_SCRIPT_FSTAB" --separate-home -t fstab
-
+_run_sourced "$TESTDIR/upgrade-flow-mocks-fstab-fail.txt" --separate-home -t fstab
 assert_eq "fstab home fail -> exit 0" "0" "$_rc"
 assert_contains "fstab warning" "Could not update /home in fstab" "$_out"
 
