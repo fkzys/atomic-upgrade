@@ -193,6 +193,7 @@ Optional:
 - `cryptsetup`
 - `lvm2`
 - `bash-completion`
+- `fish`
 
 ## License
 

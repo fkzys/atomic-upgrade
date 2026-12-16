@@ -1,5 +1,3 @@
-# bash completion for atomic-upgrade
-
 _atomic_upgrade() {
     local cur prev words cword
     _init_completion || return

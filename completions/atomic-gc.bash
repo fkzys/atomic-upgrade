@@ -1,6 +1,3 @@
-# completions/atomic-gc.bash
-# bash completion for atomic-gc
-
 _atomic_gc() {
     local cur prev words cword
     _init_completion || return

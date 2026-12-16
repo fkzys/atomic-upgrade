@@ -48,7 +48,7 @@ KERNEL_PARAMS="rd.luks.options=tpm2-device=auto rw slab_nomerge init_on_alloc=1 
 ```
 ### Shell completion
 
-Tab completion is available for `atomic-gc`, `atomic-rebuild-uki`, and `atomic-upgrade` in both zsh and bash:
+Tab completion is available for `atomic-gc`, `atomic-rebuild-uki`, and `atomic-upgrade` in zsh, bash, and fish.
 
 Completions are installed automatically. For bash, the `bash-completion` package must
 be installed and sourced in `~/.bashrc`:
@@ -58,7 +58,7 @@ be installed and sourced in `~/.bashrc`:
 [[ -r /usr/share/bash-completion/bash_completion ]] && . /usr/share/bash-completion/bash_completion
 ```
 
-For zsh, completions are picked up automatically after restarting the shell.
+For zsh and fish, completions are picked up automatically after restarting the shell.
 
 ### AUR helpers
 

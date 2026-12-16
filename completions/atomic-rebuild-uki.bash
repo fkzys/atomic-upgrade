@@ -1,5 +1,3 @@
-# bash completion for atomic-rebuild-uki
-
 _atomic_rebuild_uki() {
     local cur prev words cword
     _init_completion || return

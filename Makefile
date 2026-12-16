@@ -11,6 +11,7 @@ SHAREDIR     = $(PREFIX)/share
 MANDIR       = $(SHAREDIR)/man
 ZSH_COMPDIR  = $(SHAREDIR)/zsh/site-functions
 BASH_COMPDIR = $(SHAREDIR)/bash-completion/completions
+FISH_COMPDIR = $(SHAREDIR)/fish/vendor_completions.d
 HOOKSDIR     = $(SHAREDIR)/libalpm/hooks
 LICENSEDIR   = $(SHAREDIR)/licenses/$(pkgname)
 
@@ -92,6 +93,12 @@ install:
 		$(DESTDIR)$(BASH_COMPDIR)/atomic-rebuild-uki
 	install -Dm644 completions/atomic-upgrade.bash \
 		$(DESTDIR)$(BASH_COMPDIR)/atomic-upgrade
+	install -Dm644 completions/atomic-gc.fish \
+		$(DESTDIR)$(FISH_COMPDIR)/atomic-gc.fish
+	install -Dm644 completions/atomic-rebuild-uki.fish \
+		$(DESTDIR)$(FISH_COMPDIR)/atomic-rebuild-uki.fish
+	install -Dm644 completions/atomic-upgrade.fish \
+		$(DESTDIR)$(FISH_COMPDIR)/atomic-upgrade.fish
 
 	install -Dm644 hooks/00-block-direct-upgrade.hook \
 		$(DESTDIR)$(HOOKSDIR)/00-block-direct-upgrade.hook
@@ -125,6 +132,9 @@ uninstall:
 	rm -f  $(DESTDIR)$(BASH_COMPDIR)/atomic-gc
 	rm -f  $(DESTDIR)$(BASH_COMPDIR)/atomic-rebuild-uki
 	rm -f  $(DESTDIR)$(BASH_COMPDIR)/atomic-upgrade
+	rm -f  $(DESTDIR)$(FISH_COMPDIR)/atomic-gc.fish
+	rm -f  $(DESTDIR)$(FISH_COMPDIR)/atomic-rebuild-uki.fish
+	rm -f  $(DESTDIR)$(FISH_COMPDIR)/atomic-upgrade.fish
 	rm -f  $(DESTDIR)$(HOOKSDIR)/00-block-direct-upgrade.hook
 	rm -f  $(DESTDIR)$(PREFIX)/local/bin/pacman
 	rm -f  $(DESTDIR)$(MANDIR)/man8/atomic-upgrade.8
